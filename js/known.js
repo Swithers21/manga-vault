@@ -14,6 +14,8 @@ const BOOKS = [
   ["Naruto: Sasuke's Story, The Uchiha and the Heavenly Stardust", "", "retsuden novels", [[1, "9781974732586", ""]]],
   ["Naruto: Naruto's Story, Uzumaki Naruto and the Spiral Destiny", "Jun Esaka", "retsuden novels", [[1, "9781974732593", ""]]]
 ];
+// sets the catalogs only half list: found by the search as usual, but their volumes are these
+const SETS = {"My Hero Academia: School Briefs": [[1, "9781974704866", ""], [2, "9781421582719", "", "2019-07-02"], [3, "9781974703777", "", "2019-10-01"], [4, "9781974713318", "", "2020-03-03"], [5, "9781974724079", "", "2021-10-05"], [6, "9781974734252", "", "2023-01-24"]]};
 const words = s => String(s || "").toLowerCase().replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 const series = ([title, author]) => ({al: null, title, names: [], author, kind: "novel"});
 const same = t => words(t).join(" ");
@@ -29,7 +31,7 @@ export function knownSearch(q, kind) {
     return w.every(x => has.some(h => h.startsWith(x)));
   }).map(series);
 }
-export const knownVolumes = title => (BOOKS.find(b => same(b[0]) === same(title)) || [])[3] || null;
+export const knownVolumes = title => (BOOKS.find(b => same(b[0]) === same(title)) || [])[3] || SETS[Object.keys(SETS).find(k => same(k) === same(title))] || null;
 export function knownIsbn(isbn) {
   for (const [title, author, , vols] of BOOKS) { const v = vols.find(x => x[1] === isbn); if (v) return {isbn, title: title + (vols.length > 1 ? ", Vol. " + v[0] : ""), author, pub: "VIZ Media", img: null, pages: null}; }
   return null;

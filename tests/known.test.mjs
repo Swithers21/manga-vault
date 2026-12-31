@@ -7,6 +7,8 @@ test("the Naruto novels are found by their English names", async () => {
   for (const q of ["Naruto Shinden Itachi's story midnight", "Itachi’s Story", "naruto itachi story vol 2"])
     assert.deepEqual(knownSearch(q).map(r => r.title), ["Naruto: Itachi's Story"], q);
   assert.equal(knownSearch("naruto").length, 0);
+  assert.equal(knownVolumes("My Hero Academia: School Briefs").length, 6);
+  for (const [, isbn] of knownVolumes("My Hero Academia: School Briefs")) assert.ok(okIsbn(isbn), isbn);
   assert.equal(knownSearch("toy story").length, 0);
   assert.equal(knownSearch("sakura").length, 0);
   assert.equal(knownSearch("Itachi's Story", "manga").length, 0);
