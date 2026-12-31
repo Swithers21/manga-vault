@@ -424,7 +424,7 @@ class App(unittest.TestCase):
         p = self.open(PHONE, "#/series")
         p.wait_for_function("mgv.store.db.loaded && mgv.store.db.series.length", timeout=20000)
         p.wait_for_timeout(1500)   # (the sample shelves are done being put up)
-        p.evaluate("mgv.store.put('series', {id: 'se', al: null, title: 'Soul Eater', kind: 'manga', names: [], genres: [], related: [], added: '2026-01-01', eds: [{id: 'std', name: 'Volumes', kind: 'manga', h: 19, d: 12.7, t: 1.7, price: 10, vols: [{n: 1, isbn: '9780759530010'}]}]})")
+        p.evaluate("mgv.store.put('series', {id: 'se', al: null, title: 'Soul Eater', kind: 'manga', names: [], genres: [], related: [], added: '2026-01-01', eds: [{id: 'std', name: 'Volumes', kind: 'manga', h: 19, d: 12.7, t: 1.7, price: 10, vols: [{n: 1, isbn: '9780759530010'}]}]}), 1")   # (put gives back its Undo, which would otherwise be run)
         p.evaluate("location.hash = '#/series/se'")
         p.wait_for_selector(".eds button:has-text('Perfect Edition')")
         self.assertIn("17 volumes", p.locator(".eds button:has-text('Perfect Edition')").inner_text())
