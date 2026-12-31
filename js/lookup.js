@@ -431,3 +431,64 @@ export function picture(img, w) {
   return img;
 }
 export const isbnPicture = (isbn, pub) => isbn ? (PRH.has(pub) || PRH.has(publisherOf(isbn)) ? "https://images.penguinrandomhouse.com/cover/" + isbn : null) : null;
+
+// ---------- a list you've written ----------
+// "Attack on Titan 1-17, Tokyo Ghoul 1-14 Tokyo Ghoul re 1-16, Yu Yu Hakusho 1-4 (1-2 are reprints and 3-4 are originals)"
+// into [{raw, title, ns, ed (an edition's key), novel, notes: [[numbers, "reprint"]]}]
+export function readList(text) {
+  const out = [], R = "\\d+(?:\\s*(?:-|–|—|to)\\s*\\d+)?", re = new RegExp("([^\\n;]*?[^\\s\\d,;(][^\\n;]*?)[\\s:]+(?:vols?\\.?|volumes?|books?|#)?\\s*(" + R + "(?:\\s*(?:,|&|\\+|and)\\s*" + R + "(?![\\w.]))*)(?=\\s*(?:$|[\\n,;(.]|\\band\\b|[A-Z\"“]|\\s))", "gmi");
+  const nums = s => { const l = []; for (const m of s.matchAll(/(\d+)\s*(?:-|–|—|to)\s*(\d+)|(\d+)/g)) if (m[3]) l.push(+m[3]); else if (+m[2] >= +m[1] && m[2] - m[1] < 400) for (let n = +m[1]; n <= +m[2]; n++) l.push(n); return [...new Set(l)]; };
+  let rest = String(text || "").replace(/\r/g, "");
+  // (notes in brackets go with what's before them)
+  rest = rest.replace(/\(([^()]*)\)/g, (m, t) => { const k = []; for (const x of t.matchAll(/(\d+(?:\s*[-–]\s*\d+)?)\s*(?:are|is|=|:)?\s*(?:the )?(reprint|original|first print|import)/gi)) k.push(x[1].replace(/\s/g, "") + ">" + x[2].toLowerCase().split(" ")[0]); return k.length ? " ⟨" + k.join("|").replace(/-/g, "~").replace(/\d/g, d => String.fromCharCode(0x2460 + +d)) + "⟩" : / novel/i.test(" " + t) ? " novel " : " "; });
+  let at = 0, m;
+  while (at < rest.length) {
+    re.lastIndex = at;
+    m = re.exec(rest);
+    if (!m) break;
+    let end = re.lastIndex, t = m[1], v = m[2];
+    // ("Mob Psycho 100 1-16": the first number is part of the name)
+    const more = /^\s+(\d+(?:\s*[-–]\s*\d+)?)(?=\s*(?:$|[\n,;(⟨]))/.exec(rest.slice(end));
+    if (more && !/[-–,]/.test(v)) { t += " " + v; v = more[1]; end += more[0].length; }
+    const note = /^\s*⟨([^⟩]*)⟩/.exec(rest.slice(end)), notes = [];
+    if (note) { end += note[0].length; for (const x of note[1].replace(/[\u2460-\u2469]/g, c => c.charCodeAt(0) - 0x2460).split("|")) { const [a, b] = x.split(">"); notes.push([nums(a.replace(/~/g, "-")), b]); } }
+    at = Math.max(end, at + 1);
+    t = t.replace(/⟨[^⟩]*⟩/g, " ").replace(/^(?:[\s,;.•*\-–—&]|and\s)+|[\s,;:–—-]+$/gi, "").replace(/\s+/g, " ").trim();
+    if (!t || !/\p{L}/u.test(t)) continue;
+    let ed = null, name = t;
+    const pl = plain(t);
+    for (const e of EDITIONS) if (e[0] !== "kanzen" && e[3].test(pl)) { ed = e[0]; name = t.replace(/[\s,(:-]*\b(?:(?:complete |premium )?box ?set|deluxe|colossal|definitive|fullmetal edition|perfect|eternal|collector'?s?|master'?s?|library|special|viz ?big|3[- ]in[- ]1|2[- ]in[- ]1|black|(?:full |in )?colou?r|omnibus(?:es)?)\b(?:\s*(?:edition|collection|volumes?))?\)?/gi, " ").replace(/\s+/g, " ").trim(); break; }
+    const novel = /\b(?:light novels?|novels?|LN)\b/i.test(name);
+    name = name.replace(/\(?\b(?:light novels?|novels?|LN|manga)\b\)?/gi, " ").replace(/\s+/g, " ").trim();
+    if (name) out.push({raw: t, title: name.replace(/([a-z])([A-Z][a-z])/g, "$1 $2"), ns: nums(v), ed, novel, notes});
+  }
+  return out;
+}
+// many names at once: for each, the series it's likeliest to be: [[series...], ...]. A name spelled wrong is looked up at Kitsu, which forgives more
+export async function searchMany(items) {
+  const ask = async list => {
+    const vars = {}, q = "query(" + list.map((_, i) => "$q" + i + ":String").join(",") + "){" + list.map((_, i) => "m" + i + ":Page(perPage:6){media(search:$q" + i + ",type:MANGA,isAdult:false,sort:SEARCH_MATCH){id format popularity volumes title{english romaji native} synonyms coverImage{large color}}}").join(" ") + "}";
+    list.forEach((x, i) => { vars["q" + i] = x.title; });
+    const d = await ani(q, vars);
+    return list.map((x, i) => {
+      const want = plain(x.title), score = m => { const ns = [m.title.english, m.title.romaji, ...(m.synonyms || [])].filter(Boolean).map(plain); return (ns.includes(want) ? 4 : ns.some(n => n.startsWith(want)) ? 2 : 0) + Math.log10((m.popularity || 0) + 10) + ((m.format === "NOVEL") === !!x.novel ? 2.5 : 0) - (m.format === "ONE_SHOT" ? 1.5 : 0); };
+      return d["m" + i].media.sort((a, b) => score(b) - score(a)).map(m => ({al: m.id, title: nameOf(m.title), kind: FORMATS[m.format] || "manga", thumb: m.coverImage.large, color: m.coverImage.color}));
+    });
+  };
+  const out = [];
+  for (let i = 0; i < items.length; i += 20) out.push(...await ask(items.slice(i, i + 20)));
+  const lost = items.map((x, i) => i).filter(i => !out[i].length);
+  if (lost.length) {
+    const names = await Promise.all(lost.map(async i => { try { const j = await getJson("https://kitsu.io/api/edge/manga?" + new URLSearchParams({"filter[text]": items[i].title, "page[limit]": "1", "fields[manga]": "canonicalTitle"})); return j.data.length ? j.data[0].attributes.canonicalTitle : null; } catch (e) { return null; } }));
+    const again = lost.map((i, k) => [i, names[k]]).filter(x => x[1]);
+    if (again.length) (await ask(again.map(([i, t]) => ({title: t, novel: items[i].novel})))).forEach((r, k) => { out[again[k][0]] = r; });
+  }
+  return out;
+}
+// more like the series you have
+export async function moreLike(als) {
+  const d = await ani("query($ids:[Int]){Page(perPage:12){media(id_in:$ids,type:MANGA){id title{romaji english} recommendations(sort:RATING_DESC,perPage:7){nodes{rating mediaRecommendation{" + MEDIA + " type}}}}}}", {ids: als.slice(0, 12)});
+  const have = new Set(als), got = new Map();
+  for (const m of d.Page.media) for (const n of m.recommendations.nodes) { const r = n.mediaRecommendation; if (!r || r.type !== "MANGA" || r.isAdult || have.has(r.id) || r.format === "ONE_SHOT") continue; const e = got.get(r.id) || {s: shape(r), n: 0, from: []}; e.n += Math.log2(2 + Math.max(0, n.rating)); e.from.push(nameOf(m.title)); got.set(r.id, e); }
+  return [...got.values()].sort((a, b) => b.n - a.n).slice(0, 24).map(e => Object.assign(e.s, {because: e.from[0]}));
+}

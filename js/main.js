@@ -1,0 +1,76 @@
+// Manga Vault: the frame. Five tabs (your shelves, your series, the shop, what it's worth, what to read) and the screens
+// they open, by the address after # (so the phone's back gesture works): #/shelf, #/series/a30013, #/add/list, #/shop/find.
+import {html, render, useState, useEffect, Icon, Toasts} from "./ui.js";
+import {load, useDb, db} from "./store.js";
+import {pageTo, keepPageStill, trackSpots, arrived, takeSpot, returnTo} from "./scroll.js";
+import {dress} from "./rooms.js";
+import {startSync} from "./sync.js";
+import {startPhotos} from "./photos.js";
+import {startWall} from "./wallpaper.js";
+import {colorBooks} from "./spines.js";
+import {ShelfScreen} from "./screens/shelf.js";
+import {SeriesScreen} from "./screens/series.js";
+import {OneScreen, refreshSeries} from "./screens/one.js";
+import {AddScreen} from "./screens/add.js";
+import {ShopScreen} from "./screens/shop.js";
+import {ValueScreen} from "./screens/value.js";
+import {PickScreen} from "./screens/pick.js";
+import {RoomsScreen} from "./screens/rooms.js";
+import {SettingsScreen} from "./screens/settings.js";
+
+const TABS = [["shelf", "Shelves"], ["series", "Series"], ["shop", "Shop"], ["value", "Value"], ["pick", "Pick"]];
+const TAB_OF = {add: "series", rooms: "shelf", settings: ""};
+const parse = () => { const [path, query] = location.hash.replace(/^#\/?/, "").split("?"), [page, a] = (path || "shelf").split("/").map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } }); return {page, a, q: new URLSearchParams(query || "")}; };
+function useRoute() {
+  const [r, setR] = useState(parse);
+  useEffect(() => { const f = () => { arrived(); setR(parse()); try { sessionStorage.setItem("mgv.nav", "1"); } catch (e) { /* (off) */ } }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => { const y = takeSpot(); if (y != null) returnTo(y); else pageTo(0); }, [r.page, r.page === "shop" ? "" : r.a]);
+  return r;
+}
+function Screen({r}) {
+  switch (r.page) {
+    case "series": return r.a ? html`<${OneScreen} key=${r.a} id=${r.a}/>` : html`<${SeriesScreen}/>`;
+    case "add": return html`<${AddScreen} key=${r.a} tab=${r.a} q=${r.q.get("q")}/>`;
+    case "shop": return html`<${ShopScreen} tab=${r.a}/>`;
+    case "value": return html`<${ValueScreen}/>`;
+    case "pick": return html`<${PickScreen}/>`;
+    case "rooms": return html`<${RoomsScreen}/>`;
+    case "settings": return html`<${SettingsScreen}/>`;
+    default: return html`<${ShelfScreen}/>`;
+  }
+}
+function App() {
+  const r = useRoute(), store = useDb(), tab = TAB_OF[r.page] ?? r.page;
+  useEffect(() => { dress(); }, [store.settings.room, store.settings.ownRoom, store.loaded]);
+  if (!store.loaded) return html`<div class="boot"></div>`;
+  const shelf = !["series", "add", "shop", "value", "pick", "rooms", "settings"].includes(r.page);
+  return html`<div class=${"frame" + (shelf ? " on-shelf" : "")}>
+    <nav class="tabs" aria-label="Sections"><b class="brand">Manga Vault</b>${TABS.map(([k, t]) => html`<a href=${"#/" + k} aria-current=${tab === k ? "page" : null}><${Icon} name=${k}/>${t}</a>`)}<a class="gear" href="#/settings" aria-current=${r.page === "settings" ? "page" : null}><${Icon} name="gear"/>Settings</a></nav>
+    <main class="shell" id="main"><${Screen} r=${r}/></main><${Toasts}/></div>`;
+}
+// (series not looked at for a week: their lists checked again, a couple each time the app's opened, once it's quiet)
+async function freshen() {
+  if (navigator.onLine === false) return;
+  for (const s of [...db.series].filter(x => Date.now() - (x.looked || 0) > 7 * 864e5).sort((a, b) => (a.looked || 0) - (b.looked || 0)).slice(0, 4)) { try { await refreshSeries(s); await new Promise(r => setTimeout(r, 4000)); } catch (e) { return; } }
+  colorBooks();
+}
+load().then(() => { startWall(); startPhotos(); setTimeout(colorBooks, 1500); setTimeout(freshen, 15000); return startSync(); });
+
+import * as store from "./store.js";
+import * as books from "./books.js";
+import * as shelves from "./shelves.js";
+import * as spines from "./spines.js";
+import * as lookup from "./lookup.js";
+import * as photos from "./photos.js";
+import * as rooms from "./rooms.js";
+import * as sync from "./sync.js";
+import * as backup from "./backup.js";
+import * as prices from "./prices.js";
+import * as scan from "./scan.js";
+import * as cutter from "./screens/cutter.js";
+window.mgv = {store, books, shelves, spines, lookup, photos, rooms, sync, backup, prices, scan, cutter};
+keepPageStill();
+trackSpots();
+dress();
+render(html`<${App}/>`, document.getElementById("app"));
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("sw.js").catch(() => {});
