@@ -30,7 +30,7 @@ test("a spin-off doesn't take the volumes of the series it comes from", async ()
   let page;
   globalThis.fetch = async url => ({ok: true, json: async () => String(url).includes("openlibrary") ? {docs} : String(url).includes("wikipedia") ? {query: {pages: [{title: page, revisions: [{slots: {main: {content: "{{Graphic novel list\n| VolumeNumber = 1\n| LicensedRelDate = August 4, 2015\n}}"}}}]}]}} : {results: []}});
   try {
-    for (const [title, names, parent] of [["Hunter x Hunter: Kurapika's Memories", ["HUNTER×HUNTER: Kurapika Tsuioku-hen"], "Hunter x Hunter"], ["My Hero Academia: School Briefs", ["My Hero Academia"], "My Hero Academia"]]) {
+    for (const [title, names, parent] of [["Hunter x Hunter: Kurapika's Memories", ["HUNTER×HUNTER: Kurapika Tsuioku-hen"], "Hunter x Hunter"], ["My Hero Academia: Team-Up Missions", ["My Hero Academia"], "My Hero Academia"]]) {
       page = parent;
       const f = await findBooks({title, names, kind: "manga", related: [{how: "Main story", title: parent}]});
       assert.deepEqual(f.editions, [], title);
