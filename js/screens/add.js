@@ -57,7 +57,8 @@ export function AddSheet({r, onClose}) {
   const e = s && s.eds.find(x => x.id === ed), st = e && edState(seriesOf(s.id) || s, e), ns = readRanges(text), fresh = s ? ns.filter(n => !owned().has(bookId(s.id, ed, n))) : [];
   const save = async want => {
     setBusy(true);
-    if (!seriesOf(s.id)) put("series", s);
+    const kept = seriesOf(s.id);
+    if (!kept || s.eds.some(x => !kept.eds.some(y => y.id === x.id))) put("series", kept ? Object.assign({}, kept, {eds: s.eds}) : s);
     const now = seriesOf(s.id);
     if (want) { const l = (fresh.length ? fresh : st.missing.map(v => v.n)).map(n => ({id: bookId(s.id, ed, n), sid: s.id, ed, n, target: null, note: "", added: new Date().toISOString()})); if (l.length) put("wants", l); toast(l.length ? plural(l.length, "volume") + " on your wish list" : s.title + " is in your series"); }
     else { const undo = addVolumes(now, ed, fresh, print ? {print} : null); toast(plural(fresh.length, "volume") + " of " + s.title + " on your shelf", undo); }
