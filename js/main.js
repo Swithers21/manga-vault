@@ -46,7 +46,7 @@ function App() {
   const shelf = !["series", "add", "shop", "value", "pick", "rooms", "settings"].includes(r.page);
   return html`<div class=${"frame" + (shelf ? " on-shelf" : "")}>
     <nav class="tabs" aria-label="Sections"><b class="brand">Manga Vault</b>${TABS.map(([k, t]) => html`<a href=${"#/" + k} aria-current=${tab === k ? "page" : null}><${Icon} name=${k}/>${t}</a>`)}<a class="gear" href="#/settings" aria-current=${r.page === "settings" ? "page" : null}><${Icon} name="gear"/>Settings</a></nav>
-    <main class="shell" id="main"><${Screen} r=${r}/></main><${Toasts}/></div>`;
+    <main class="shell" id="main"><${Screen} r=${r}/></main></div>`;
 }
 // (series not looked at for a week: their lists checked again, a couple each time the app's opened, once it's quiet)
 async function freshen() {
@@ -73,4 +73,5 @@ keepPageStill();
 trackSpots();
 dress();
 render(html`<${App}/>`, document.getElementById("app"));
+render(html`<${Toasts}/>`, document.body.appendChild(document.createElement("div")));   // (over everything, open panels too)
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => caches.open("mgv-rooms")).then(async c => { const r = rooms.theRoom(), t = rooms.timeNow(r); for (const u of [rooms.roomPic(r.id, t), rooms.roomLight(r.id, t)]) if (!await c.match(u)) await c.add(u); }).catch(() => {});   // (the room you're in, kept for when there's no connection)

@@ -67,7 +67,7 @@ def answer(req):
         b = json.loads(req.post_data)
         v, query = b.get("variables") or {}, b["query"]
         if "recommendations" in query:
-            return js({"data": {"Page": {"media": [{"id": i, "title": {"romaji": SERIES[i][0], "english": SERIES[i][0]}, "recommendations": {"nodes": [{"rating": 50, "mediaRecommendation": dict(media(107, False), type="MANGA")}]}} for i in v["ids"]]}}})
+            return js({"data": {"Page": {"media": [{"id": i, "title": {"romaji": SERIES[i][0], "english": SERIES[i][0]}, "recommendations": {"nodes": [{"rating": 50, "mediaRecommendation": dict(media(107, False), type="MANGA")}]}} for i in v["ids"] if i in SERIES]}}})
         if "ids" in v:
             return js({"data": {"Page": {"media": [media(i, True) for i in v["ids"] if i in SERIES]}}})
         if "q0" in v:

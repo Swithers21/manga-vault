@@ -295,6 +295,33 @@ class App(unittest.TestCase):
                 p.wait_for_timeout(120)
                 self.assertLessEqual(p.evaluate("document.querySelector('.shell').scrollWidth"), p.evaluate("document.querySelector('.shell').clientWidth"), (size, h))
 
+    def test_clear_of_the_clock(self):
+        """The iPhone Duo shows its clock and battery over the page, up the right-hand side: nothing to tap goes under it, whatever room the phone says to leave, and a panel is in the middle, over the menu."""
+        under = """([w, h]) => { const x = innerWidth - w; return [...document.querySelectorAll(".page a, .page button, .page input, .page select, .shelf-bar button, .finder input, .sheet button, .sheet input, .sheet select")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > x + .5 && r.top < h && r.bottom > 0 && !e.closest("[aria-hidden=true]") && !(document.querySelector(".sheet") && !e.closest(".sheet")); }).map(e => e.getAttribute("aria-label") || e.textContent || e.placeholder); }"""
+        panel = """() => { const s = document.querySelector(".sheet"), r = s.getBoundingClientRect(), b = s.querySelector("[aria-label=Close]").getBoundingClientRect(), on = (x, y, q) => !!document.elementFromPoint(x, y).closest(q), t = document.querySelector(".tabs").getBoundingClientRect();
+            return {off: Math.abs(r.left - (innerWidth - r.right)), close: on(b.x + b.width / 2, b.y + b.height / 2, ".sheet [aria-label=Close]"), over: on(t.x + 30, t.bottom - 30, ".sheet-back"), inside: r.top >= 0 && r.bottom <= innerHeight + 1}; }"""
+        for (w, h), clock in (((461, 678), (75, 165)), ((951, 669), (75, 112))):
+            for room in (0, 59, 84, 100):
+                p = self.open((w, h), "#/shop")
+                p.context.new_cdp_session(p).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 0, "left": 0, "right": room, "bottom": 21}})
+                one = "series/" + p.evaluate("mgv.store.db.series[0].id")
+                for at in ("shop/gaps", "shop/soon", "shop/wish", "shop/find", "shelf", "series", "value", "pick", "rooms", "settings", "add", one):
+                    p.evaluate("h => { location.hash = '#/' + h; }", at)
+                    p.wait_for_timeout(200)
+                    self.assertEqual(p.evaluate(under, clock), [], (w, room, at))
+                for at, tap, middle in (("shop/gaps", ".set-foot .btn", True), (one, "[aria-label='More for this series']", True), ("series", ".tools .btn", False), ("shelf", "[aria-label='Arrange the shelves']", False)):
+                    p.evaluate("h => { location.hash = '#/' + h; }", at)
+                    p.locator(tap).first.click()
+                    p.wait_for_selector(".sheet")
+                    p.wait_for_timeout(350)
+                    self.assertEqual(p.evaluate(under, clock), [], (w, room, at, "panel"))
+                    is_ = p.evaluate(panel)
+                    self.assertTrue(is_["close"] and is_["over"] and is_["inside"], (w, room, at, is_))
+                    if middle or w < 760:
+                        self.assertLess(is_["off"], 1.5, (w, room, at))
+                    p.click(".sheet [aria-label=Close]")
+                    p.wait_for_selector(".sheet", state="detached")
+
     def test_backup_and_two_devices(self):
         a, b = self.open(), self.open(start=False)
         a.evaluate("void mgv.books.setBook(mgv.store.db.books[0], {note: 'signed'})")

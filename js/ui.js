@@ -70,7 +70,15 @@ export function Toasts() {
 export const toast = (text, undo) => toastSet && toastSet({text, undo, k: Math.random()});
 
 // A panel over the screen: from the bottom on a phone, at the side or middle when there's room
-export function Sheet({title, onClose, children, wide, side, foot}) {
+// It's put straight on the page, outside the part that scrolls: on an iPhone the tabs would cover it there.
+export function Sheet(p) {
+  const at = useRef(null);
+  if (!at.current) at.current = document.createElement("div");
+  useLayoutEffect(() => { const el = at.current; document.body.appendChild(el); return () => { render(null, el); el.remove(); }; }, []);
+  useLayoutEffect(() => { render(html`<${Panel} ...${p}/>`, at.current); });
+  return null;
+}
+function Panel({title, onClose, children, wide, side, foot}) {
   const ref = useRef(null), close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
