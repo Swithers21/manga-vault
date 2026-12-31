@@ -169,6 +169,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none
 .row:before,.row:after{content:"";position:absolute;top:0;bottom:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.14) calc(var(--cm)*12)),var(--in)}
 .row:before{left:0;width:calc(var(--sl)*var(--cm));clip-path:polygon(0 0,100% calc(var(--under)*var(--cm)),100% calc(100% - var(--over)*var(--cm)),0 100%)}.row:after{right:0;width:calc(var(--sr)*var(--cm));clip-path:polygon(100% 0,0 calc(var(--under)*var(--cm)),0 calc(100% - var(--over)*var(--cm)),100% 100%)}
 .shelf-top{position:absolute;left:0;right:0;bottom:0;height:calc(var(--over)*var(--cm));background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.06)),var(--face);clip-path:polygon(calc(var(--sl)*var(--cm)) 0,calc(100% - var(--sr)*var(--cm)) 0,100% 100%,0 100%)}
+.row.tight .sp{flex-shrink:1}
 .row.behind{filter:brightness(.72)}
 .board{background:linear-gradient(rgba(255,255,255,.3),transparent 22%,rgba(0,0,0,.18)),var(--face);box-shadow:0 calc(var(--cm)*.8) calc(var(--cm)*2.6) rgba(0,0,0,.5);position:relative;z-index:1}
 .case-light{position:absolute;inset:0;z-index:3;pointer-events:none;background-size:calc(var(--cm)*240) 100%;mix-blend-mode:multiply;opacity:calc(1 - .42*var(--near))}

@@ -85,3 +85,13 @@ test("ISBNs the lists get wrong are put right, in new and kept series", async ()
   const {knownIsbns} = await import("../js/known.js");
   for (const [t, ed] of [["Dragon Ball", "z"], ["Ayashimon", "std"], ["Tokyo Ghoul:re", "std"], ["The Rising of the Shield Hero", "std"], ["That Time I Got Reincarnated as a Slime", "std"], ["Overlord", "std"]]) for (const i of Object.values(knownIsbns("manga", t)[ed])) assert.ok(okIsbn(i), i);
 });
+
+test("listed sizes are found by title and edition, and only for those", async () => {
+  const {knownSize} = await import("../js/known.js");
+  assert.equal(knownSize("manga", "Tokyo Ghoul", "std").h, 21);
+  assert.equal(knownSize("manga", "The Girl From the Other Side: Si\u00fail, a R\u00fan", "std").h, 18.1);
+  assert.equal(knownSize("manga", "HELLSING", "deluxe").t, 5.2);
+  assert.equal(knownSize("novel", "Vampire Hunter D", "omnibus").t, 4.8);
+  assert.equal(knownSize("manga", "Vampire Hunter D", "omnibus"), null);
+  assert.equal(knownSize("manga", "Jujutsu Kaisen", "std"), null);
+});

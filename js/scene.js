@@ -37,7 +37,7 @@ const Thing = ({k, onPress, picked, extra}) => { const o = OBJECTS[k.split(":")[
 function Row({c, r, i, z, far, press, pickedKeys, side, near, arrange, onSpot}) {
   const keys = side && r.back.length ? r.back : r.front, W = innerWidth(c.size), used = widthOf(keys), free = W - used, last = keys[keys.length - 1];
   const lean = !arrange && !far && keys.length > 2 && free > 4 && last && !last.startsWith("obj:") && sizeOf(last).w < 4 && !keys.some((k, j) => j === keys.length - 1 && k.startsWith("obj:"));
-  return html`<div class=${"row" + (side && r.back.length ? " behind" : "")} data-c=${c.id} data-r=${i} style=${"height:" + cm(r.h) + ";--z:" + Math.round(z * 10) / 10} onClick=${arrange ? e => onSpot(e, c, i) : null}>
+  return html`<div class=${"row" + (free < -0.05 ? " tight" : "") + (side && r.back.length ? " behind" : "")} data-c=${c.id} data-r=${i} style=${"height:" + cm(r.h) + ";--z:" + Math.round(z * 10) / 10} onClick=${arrange ? e => onSpot(e, c, i) : null}>
     <i class="shelf-top" aria-hidden="true"></i>${near ? keys.map((k, j) => k.startsWith("obj:") ? html`<${Thing} key=${k} k=${k} picked=${pickedKeys && pickedKeys.has(k)} onPress=${e => press(e, k)}/>`
       : html`<${Spine} key=${k} id=${k} far=${far} lean=${lean && j === keys.length - 1} picked=${pickedKeys && pickedKeys.has(k)} onPress=${e => press(e, k)}/>`) : null}
   </div>`;

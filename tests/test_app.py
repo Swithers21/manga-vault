@@ -471,6 +471,18 @@ class App(unittest.TestCase):
         p.click("text=To the next bookcase")
         self.assertEqual(p.evaluate("mgv.store.db.settings.flow"), "across")
 
+    def test_listed_sizes_and_spine_photos_together(self):
+        p = self.open(PHONE, "#/shelf")
+        p.wait_for_function("window.mgv && mgv.store.db.loaded && mgv.store.db.books.length", timeout=20000)
+        p.wait_for_timeout(1500)
+        p.evaluate("""(() => { const s = mgv.store;
+          s.put('series', {id: 'tg', al: null, title: 'Tokyo Ghoul', kind: 'manga', names: [], genres: [], related: [], added: '2026-01-01', eds: [{id: 'std', name: 'Volumes', kind: 'single', h: 19, d: 12.7, t: 1.7, tv: 2, price: 13, vols: [{n: 1, t: 1.8}, {n: 2, t: 1.7}, {n: 3, pages: 224}]}]});
+          s.put('books', [1, 2, 3].map(n => ({id: 'tg/std/' + n, sid: 'tg', ed: 'std', n, qty: 1, added: '2026-01-01'}))); })(), 1""")
+        z = lambda n: p.evaluate("(z => [z.h, Math.round(z.w * 100) / 100])(mgv.shelves.sizeOf('tg/std/%d'))" % n)
+        self.assertEqual([z(1), z(2), z(3)], [[21, 1.99], [21, 1.88], [21, 2]])
+        # looking the set up again keeps what the photos measured
+        self.assertEqual(p.evaluate("(s => mgv.books.mergeBooks(s, {editions: [{id: 'std', vols: [{n: 1, isbn: '9781421580364'}]}]})[0].vols[0].t)(mgv.store.db.series.find(s => s.id === 'tg'))"), 1.8)
+
     def test_broken_screen_says_so(self):
         p = self.open(PHONE, "#/shop")
         p.evaluate("mgv.store.db.wants = [{id: 'x', sid: null}]; Object.defineProperty(mgv.store.db, 'wants', {get() { throw new Error('made up'); }, configurable: true})")

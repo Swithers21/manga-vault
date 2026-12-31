@@ -38,7 +38,7 @@ export function BookSheet({id, onClose, onOpen}) {
       <label class="field"><span>Your value, each</span><input inputmode="decimal" placeholder=${from === "yours" ? "" : money(w)} value=${b.val ?? ""} onChange=${ev => change({val: num(ev.target.value)})}/></label></div>
     <label class="field"><span>Note</span><input value=${b.note || ""} placeholder="Signed, gift, lent to…" onChange=${ev => change({note: ev.target.value.trim()})}/></label>
     <div class="field"><span>Size of this book, in inches</span><div class="three">${[["h", "Height"], ["d", "Depth"], ["t", "Thickness"]].map(([k, t]) => html`<label class="field"><span>${t}</span><input inputmode="decimal" key=${id + k} value=${(b.size || {})[k] ? inches(b.size[k]) : ""} placeholder=${inches(sizeOf(id)[k === "t" ? "w" : k])} onChange=${ev => measure(k, num(ev.target.value))}/></label>`)}</div>
-      <p class="soft">The grey numbers are estimates. Measure your copy and type it in to have the shelf match.</p></div>
+      <p class="soft">The grey numbers come from your spine photos, bookstore listings, or what is usual for this kind of book. Measure your copy and type it in to have the shelf match.</p></div>
     <div class="acts"><button type="button" class="btn" onClick=${() => setCut(true)}><${Icon} name="camera"/>${spinePic(id) ? "Change its spine picture" : "Add its real spine"}</button>
       ${spinePic(id) ? html`<button type="button" class="btn" onClick=${() => { removePictures(["sp:" + id]); toast("Back to the drawn spine"); }}>Use the drawn spine</button>` : null}
       <a class="btn" target="_blank" rel="noopener" href=${soldLink(volumeQuery(s, e, v || b))}><${Icon} name="link"/>What it sold for on eBay</a>

@@ -89,7 +89,7 @@ export function mergeBooks(s, found) {
     if (!f) return e;
     // (a volume the lists no longer have is let go, unless it's yours: on your shelf, on your wish list, or added by you)
     const own = owned(), now = new Set(f.vols.map(v => v.n)), m = new Map(e.vols.filter(v => now.has(v.n) || v.own || e.own || own.has(bookId(s.id, e.id, v.n)) || db.wants.some(w => w.id === bookId(s.id, e.id, v.n))).map(v => [v.n, v]));
-    for (const v of f.vols) { const o = m.get(v.n), same = o && !(v.isbn && o.isbn !== v.isbn); m.set(v.n, o ? Object.assign({}, v, o.own ? o : {}, o.price ? {price: o.price} : {}, e.own ? {skip: o.skip} : {}, same && o.c ? {c: o.c} : {}, same && o.img && !v.img ? {img: o.img} : {}) : v); }
+    for (const v of f.vols) { const o = m.get(v.n), same = o && !(v.isbn && o.isbn !== v.isbn); m.set(v.n, o ? Object.assign({}, v, o.own ? o : {}, o.price ? {price: o.price} : {}, o.t ? {t: o.t} : {}, e.own ? {skip: o.skip} : {}, same && o.c ? {c: o.c} : {}, same && o.img && !v.img ? {img: o.img} : {}) : v); }
     return Object.assign({}, f, {vols: [...m.values()].sort((a, b) => a.n - b.n)}, e.own ? {name: e.name, h: e.h, d: e.d, t: e.t, price: e.price, own: true} : {});
   });
   // a listing that turned out not to be a real edition goes, unless something in it is yours

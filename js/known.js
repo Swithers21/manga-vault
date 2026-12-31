@@ -43,6 +43,36 @@ const ISBNS = {
   "manga:tokyo ghoul re": {std: {1: "9781421594965"}}
 };
 export const knownIsbns = (kind, title) => ISBNS[(kind === "novel" ? "novel:" : "manga:") + words(title).join(" ")] || null;
+// Sizes as several bookstores and publishers list them, in centimeters: height, depth, and the thickness of one volume
+// (n) with its pages (p). Where they differ, the middle one.
+const PRINTED = {
+  "manga:attack on titan": {std: {h: 19, d: 12.5, n: 1, t: 1.7, p: 208}},
+  "manga:tokyo ghoul": {std: {h: 21, d: 14.6, n: 1, t: 2, p: 224}},
+  "manga:tokyo ghoul re": {std: {h: 21, d: 14.6, n: 1, t: 1.8, p: 216}},
+  "manga:demon slayer kimetsu no yaiba": {std: {h: 19.1, d: 12.7, n: 1, t: 1.8, p: 192}},
+  "manga:dragon ball": {z: {h: 19.1, d: 12.7, n: 17, t: 1.7, p: 192}},
+  "manga:that time i got reincarnated as a slime": {std: {h: 20.8, d: 14.6, n: 1, t: 2, p: 240}},
+  "manga:the way of the househusband": {std: {h: 21, d: 14.6, n: 1, t: 1.3, p: 160}},
+  "manga:witch hat atelier": {std: {h: 20.8, d: 14.6, n: 1, t: 1.7, p: 208}},
+  "manga:solo leveling": {std: {h: 20.8, d: 14.6, n: 1, t: 2, p: 320}},
+  "manga:the beginning after the end": {std: {h: 20.8, d: 14.6, n: 1, t: 1.4, p: 192}},
+  "manga:the girl from the other side siuil a run": {std: {h: 18.1, d: 12.8, n: 1, t: 1.4, p: 180}},
+  "manga:the rising of the shield hero": {std: {h: 18, d: 12.7, n: 1, t: 1.5, p: 154}},
+  "manga:hellsing": {std: {h: 18.4, d: 12.9, n: 1, t: 1.8, p: 208}, deluxe: {h: 26.3, d: 18.9, n: 1, t: 5.2, p: 696}},
+  "manga:vinland saga": {deluxe: {h: 26.1, d: 18.7, n: 1, t: 5.6, p: 688}},
+  "manga:death note": {black: {h: 21.4, d: 14.3, n: 1, t: 3, p: 392}},
+  "manga:soul eater": {deluxe: {h: 21.6, d: 15.4, n: 1, t: 2.5, p: 300}},
+  "manga:trigun maximum": {deluxe: {h: 26.2, d: 18.8, n: 1, t: 4.4, p: 600}},
+  "manga:fullmetal alchemist": {fullmetal: {h: 21, d: 14.6, n: 1, t: 2.3, p: 280}},
+  "novel:vampire hunter d": {omnibus: {h: 18.4, d: 13.1, n: 1, t: 4.8, p: 640}}
+};
+const printed = new Map();
+export function knownSize(kind, title, ed) {
+  const k = (kind === "novel" ? "novel:" : "manga:") + title;
+  if (!printed.has(k)) printed.set(k, PRINTED[k.slice(0, 6) + words(title).join(" ")] || null);
+  const s = printed.get(k);
+  return s && s[ed] || null;
+}
 export const knownEditions = (kind, title) => EDITIONS[(kind === "novel" ? "novel:" : "manga:") + words(title).join(" ")] || null;
 const words = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 const series = ([title, author]) => ({al: null, title, names: [], author, kind: "novel"});

@@ -5,6 +5,7 @@ import {db} from "./store.js";
 import {whole, sortSeries, seriesOf, KIND_ORDER} from "./books.js";
 import {weightOf, PER_PAGE, USUAL} from "./formats.js";
 import {OBJECTS} from "./objects.js";
+import {knownSize} from "./known.js";
 
 export const SIZES = {"80x202": {t: "Tall, wide", w: 80, h: 202, rows: 6}, "40x202": {t: "Tall, narrow", w: 40, h: 202, rows: 6}, "80x237": {t: "Tall, wide, with height extension", w: 80, h: 237, rows: 7}, "40x237": {t: "Tall, narrow, with height extension", w: 40, h: 237, rows: 7}, "80x106": {t: "Low, wide", w: 80, h: 106, rows: 3}, "40x106": {t: "Low, narrow", w: 40, h: 106, rows: 3}};
 export const FINISHES = {white: {t: "White", face: "#f3f2ee", in: "#e4e2dc", back: "#d9d7d0", edge: "#c9c6be"}, oak: {t: "Oak effect", wood: 1, face: "#c9a677", in: "#b8935f", back: "#a98553", edge: "#93713f"}, walnut: {t: "Brown walnut effect", wood: 1, face: "#7a5238", in: "#66432d", back: "#583926", edge: "#432a1b"},
@@ -40,10 +41,17 @@ export function sizeOf(key) {
   const b = memo().get(key);
   if (!b) return {w: 0, h: 0, d: 0, kg: 0};
   // (a book you've measured yourself is drawn just as you measured it)
-  const {e, v} = whole(b), m = b.size || {}, h = m.h || (e && e.h) || 19, d = m.d || (e && e.d) || 12.7;
-  const t = m.t || (v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 280) && !e.own ? thick(e, v.pages) : thickOf(e)) : USUAL) * likeYours();
+  const {s, e, v} = whole(b), m = b.size || {}, k = s && e && !e.own ? knownSize(s.kind, s.title, e.id) : null, h = m.h || (k || e || {}).h || 19, d = m.d || (k || e || {}).d || 12.7;
+  const t = m.t || (k ? thickKnown(k, e, v) : v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 280) && !e.own ? thick(e, v.pages) : thickOf(e)) : USUAL) * likeYours();
   // (a big or boxed book faces out? No: spine out, always)
   return {w: t, h, d, kg: weightOf(e ? e.kind : "single", h, d, t)};
+}
+// (a spine photo gives the thickness for the height the book was taken to be, so it grows with it. Stores say how thick one
+// volume is: a photo far from that was cut crooked. Without a photo, the others go by their pages)
+function thickKnown(k, e, v) {
+  const seen = v && v.t ? v.t * k.h / e.h : 0;
+  if (v && v.n === k.n) return seen && Math.abs(seen - k.t) <= k.t * 0.15 ? seen : k.t;
+  return seen || k.t * Math.min(1.35, Math.max(0.7, v && v.pages > 100 ? v.pages / k.p : 1));
 }
 // (a page count far from the rest of its set is a slip in the lists, not a fat book)
 // (the first lists had ordinary volumes a little too thin: those are put right here till they're looked at again)
