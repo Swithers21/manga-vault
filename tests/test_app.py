@@ -219,7 +219,7 @@ class App(unittest.TestCase):
         p.click(".buy-h >> nth=0")
         links = p.eval_on_selector_all(".buy a", "l => l.map(a => a.href)")
         q = parse_qs(urlparse(next(u for u in links if "ebay" in u)).query)
-        self.assertEqual(q["_nkw"], ["Quiet Kitchen vol 4"])
+        self.assertEqual(q["_nkw"], ["Quiet Kitchen vol 4 manga"])
         self.assertTrue(all(u.startswith("https://") for u in links))
 
     def test_value_adds_up(self):
