@@ -11,6 +11,7 @@ export {h, render, Fragment, useState, useEffect, useRef, useMemo, useCallback, 
 const usd0 = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0}), usd2 = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
 export const money = v => v == null || !isFinite(v) ? "–" : usd2.format(v);
 export const moneyBig = v => v == null || !isFinite(v) ? "–" : Math.abs(v) >= 1000 ? usd0.format(v) : usd2.format(v);
+export const moneyAbout = v => v == null || !isFinite(v) ? "–" : usd0.format(v);
 export const plural = (n, one, many) => n.toLocaleString("en-US") + " " + (n === 1 ? one : (many || one + "s"));
 export const round2 = v => Math.round(v * 100) / 100;
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -44,7 +45,7 @@ const ICONS = {
   room: "M3.5 20.5v-9L12 4l8.5 7.5v9M3.5 20.5h17M9 20.5V14h6v6.5", gear: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8",
   move: "M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5",
   camera: "M4 8.5a1.5 1.5 0 0 1 1.5-1.5h2.3l1.5-2.5h5.4l1.5 2.5h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
-  barcode: "M4 6v12M7 6v12M10 6v9M12.5 6v9M15 6v12M18 6v9M20 6v12", check: "M5 12.5l4.5 4.5L19 7.5", star: "M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z",
+  barcode: "M4 6v12M7 6v12M10 6v9M12.5 6v9M15 6v12M18 6v9M20 6v12", calendar: "M4.5 6h15v14h-15zM4.5 10h15M8 3.5V7M16 3.5V7M8 13.5h3v3H8z", check: "M5 12.5l4.5 4.5L19 7.5", star: "M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z",
   filter: "M4 5.5h16l-6.2 7.4v5.4l-3.6 1.9v-7.3z", sort: "M8 4.5v15M4.5 16L8 19.5l3.5-3.5M16 19.5v-15M12.5 8L16 4.5l3.5 3.5", link: "M14 5h5v5M19 5l-8 8M10 6H6a1.5 1.5 0 0 0-1.5 1.5V18A1.5 1.5 0 0 0 6 19.5h10.5A1.5 1.5 0 0 0 18 18v-4",
   trash: "M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", grid: "M4 4.5h7v7H4zM13 4.5h7v7h-7zM4 13.5h7v7H4zM13 13.5h7v7h-7z", palette: "M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7h2.2a3.7 3.7 0 0 0 3.7-3.7C20.5 6.9 16.7 3.5 12 3.5zM7.5 11.5h.01M9.5 7.5h.01M14.5 7.5h.01",
   book: "M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13", copy: "M8.5 8.5h11v11h-11zM5 15.5H4.5V4.5h11V5", more: "M6 12h.01M12 12h.01M18 12h.01", up: "M12 19V5M6.5 10.5L12 5l5.5 5.5", down: "M12 5v14M6.5 13.5L12 19l5.5-5.5",

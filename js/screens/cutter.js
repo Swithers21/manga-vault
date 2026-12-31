@@ -54,7 +54,7 @@ export function Cutter({s, e, start, onClose}) {
     c.width = W; c.height = H;
     c.getContext("2d").putImageData(new ImageData(px, W, H), 0, 0);
     setFlat({c, W, H, url: c.toDataURL("image/jpeg", 0.85)});
-    setCuts(findCuts(px, W, H, ns.map(n => sizeOf(bookId(s.id, e.id, n)).w || e.t)));
+    setCuts(findCuts(px, W, H, ns.map(n => sizeOf(bookId(s.id, e.id, n)).w || 1.77)));
   };
   const slide = (i, ev) => { ev.preventDefault(); const r = ev.currentTarget.parentNode.getBoundingClientRect(), move = m => setCuts(o => o.map((x, j) => j === i ? Math.min((o[i + 1] ?? 1) - 0.004, Math.max((o[i - 1] ?? 0) + 0.004, (m.clientX - r.left) / r.width)) : x)), up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); }; addEventListener("pointermove", move); addEventListener("pointerup", up); };
   const save = async () => {

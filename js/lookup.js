@@ -407,7 +407,7 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     // (past the last volume of a finished series: a guide or a special, not part of the set)
     const size = sizeFor(kind, pub, key), extra = v => key === "std" && !part && s && s.status === "FINISHED" && s.jp > 3 && !P && v.n > s.jp && v.n <= s.jp + 3 && !v.from;
     const fma = key === "kanzen" && names.includes("fullmetal alchemist");
-    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, kind === "single" && mid > 280 ? null : mid, key), price: listPriceFor(kind, pub, key),
+    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, kind === "single" && mid > 280 ? null : mid, key), tv: 2, price: listPriceFor(kind, pub, key),
       vols: vols.map(v => { const o = {n: v.n}; if (extra(v)) o.skip = true; if (v.isbn) o.isbn = v.isbn; if (v.img) o.img = v.img; if (v.date) o.date = v.date; else if (v.year) o.date = String(v.year); if (v.pages > 40) o.pages = v.pages; if (v.from) { o.from = v.from; o.to = v.to; } if (v.sub) o.sub = v.sub; if (v.pub && v.pub !== pub) o.pub = v.pub; return o; }),
       digital: !vols.some(v => /[ow]/.test(v.src))});
   }

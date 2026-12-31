@@ -19,6 +19,9 @@ export const CONDS = [["new", "New", 1], ["like", "Like new", 0.85], ["good", "G
 export const PRINTS = [["original", "Original printing"], ["first", "First printing"], ["reprint", "Reprint"], ["import", "Import"]];
 export const READING = [["", "Not started"], ["now", "Reading"], ["done", "Finished"], ["hold", "On hold"]];
 export const volName = (e, v) => e && e.kind === "box" ? "Box set " + v.n : "Vol. " + v.n;
+// written out: "volume 8"
+export const volWords = (e, v) => e && e.kind === "box" ? "box set " + v.n : "volume " + v.n;
+export const volTitle = (e, v) => { const t = volWords(e, v); return t[0].toUpperCase() + t.slice(1); };
 export const fullName = (s, e, v) => s.title + (e.id === "std" ? "" : ", " + (e.name.startsWith(s.title) ? e.name.slice(s.title.length).trim() || e.name : e.name)) + ", " + volName(e, v);
 
 // what one copy is worth: [amount, where that's from]. Your own number; the market price; or the cover price, less for wear

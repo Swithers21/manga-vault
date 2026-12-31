@@ -1,7 +1,7 @@
 // The shelves: your bookcases in the room you've picked. Walk along, step closer, take a book out, or move things around.
 import {html, useState, useEffect, useRef, useLayoutEffect, useMemo, Icon, plural, Sheet, Seg, toast, Switch, Stepper} from "../ui.js";
 import {db, useDb, put, remove, setSetting} from "../store.js";
-import {bookcases, room as roomLeft, unit, arrangement, asRecords, ORDERS, SIZES, FINISHES, innerWidth, widthOf, kgOf, loadOf, sizeOf, tallest, evenRows, maxRows, parts, placeNew, arrange as layOut, setsInOrder, BOARD} from "../shelves.js";
+import {bookcases, room as roomLeft, unit, arrangement, asRecords, ORDERS, SIZES, FINISHES, innerWidth, widthOf, kgOf, loadOf, sizeOf, tallest, evenRows, maxRows, parts, placeNew, arrange as layOut, setsInOrder, BOARD, rowsOf, usualFull} from "../shelves.js";
 import {Scene, CEILING, FLOOR} from "../scene.js";
 import {theRoom, roomNow} from "../rooms.js";
 import {OBJECTS} from "../objects.js";
@@ -25,7 +25,7 @@ export function ShelfScreen() {
     if (show === "all") return all;
     const u = unit(), ok = ({s, e}) => show === "side" ? isSide(s) : show === "unread" ? true : e.kind === show;
     const sets = setsInOrder(arrangement().by).filter(ok).map(x => show === "unread" ? Object.assign({}, x, {ks: x.ks.filter(k => !(db.books.find(b => b.id === k) || {}).read)}) : x).filter(x => x.ks.length);
-    return {cases: layOut(sets, {size: u.size, deep: 1, rows: 0}).map((c, i) => Object.assign(c, {id: "some" + i, name: "", size: u.size, finish: u.finish, doors: false, deep: 1})), pile: [], own: false};
+    return {cases: layOut(sets, {size: u.size, deep: 1, rows: rowsOf(u)}).map((c, i) => Object.assign(c, {id: "some" + i, name: "", size: u.size, finish: u.finish, doors: false, deep: 1})), pile: [], own: false};
   }, [all, show]);
   const cases = view.cases, theR = theRoom();
   // ---------- stepping closer and back ----------
@@ -219,13 +219,19 @@ function Arrange({own, show, setShow, kinds, onClose, onMove, cases, left}) {
     <div class="field"><span>Show</span><${Seg} small label="Show" options=${[["all", "Everything"], ...kinds.map(k => [k, KINDS[k].many]), ["side", "Side stories"], ["unread", "Not read yet"]]} value=${show} onPick=${k => setShow(k)}/></div>
     <div class="field"><span>Who arranges it?</span><${Seg} label="Arranging" options=${[["auto", "Sort it for me"], ["own", "I'll arrange it"]]} value=${a.mode} onPick=${k => { if (k === "own") onMove(); else setSetting("arrange", {mode: "auto", by: a.by}); }}/></div>
     ${a.mode === "auto" ? html`<div class="field"><span>In order of</span><${Seg} small label="Order" options=${ORDERS} value=${a.by} onPick=${by => setSetting("arrange", {mode: "auto", by})}/></div>
-      <div class="field"><span>Bookcase</span><select value=${u.size} onChange=${e => setU({size: e.target.value, rows: 0})}>${Object.entries(SIZES).map(([k, s]) => html`<option value=${k}>BILLY ${s.w} × 28 × ${s.h} cm (${s.t.toLowerCase()})</option>`)}</select></div>
-      <div class="field"><span>Shelves</span><select value=${u.rows} onChange=${e => setU({rows: +e.target.value})}><option value="0">Set to fit the books</option>${Array.from({length: maxRows(u.size) - parts(u.size).length + 1}, (_, i) => i + parts(u.size).length).map(n => html`<option value=${n}>${n} rows, ${evenRows(u.size, n).slice(-1)[0].toFixed(0)} cm each</option>`)}</select></div>
+      <div class="field"><span>Bookcase</span><select value=${u.size} onChange=${e => setU({size: e.target.value, inside: ""})}>${Object.entries(SIZES).map(([k, s]) => html`<option value=${k}>BILLY ${s.w} × 28 × ${s.h} cm (${s.t.toLowerCase()})</option>`)}</select></div>
+      <div class="field"><span>Shelves inside</span><select value=${u.inside} onChange=${e => setU({inside: e.target.value})}><option value="">${SIZES[u.size].rows} rows, the way IKEA sells it</option>${Array.from({length: maxRows(u.size) - parts(u.size).length + 1}, (_, i) => i + parts(u.size).length).filter(n => n !== SIZES[u.size].rows).map(n => html`<option value=${String(n)}>${n} rows, ${evenRows(u.size, n).slice(-1)[0].toFixed(0)} cm each</option>`)}<option value="fit">Extra shelves wherever they fit</option></select></div>
+      <${Full}/>
       <${Finish} value=${u.finish} onPick=${finish => setU({finish})}/>
       <${Switch} on=${u.deep === 2} onChange=${x => setU({deep: x ? 2 : 1})}>Two rows deep, one behind the other</${Switch}>
       <${Switch} on=${u.doors} onChange=${doors => setU({doors})}>Glass doors</${Switch}>` : html`<button type="button" class="btn main wide" onClick=${onMove}>Move books, shelves and bookcases</button>`}
     <p class="soft">${plural(cases.length, "bookcase")}: ${(left.used / 100).toFixed(1)} m of books on ${(left.all / 100).toFixed(1)} m of shelf.</p>
   </${Sheet}>`;
+}
+// made to match the real one: how many volumes fill a shelf at home
+function Full() {
+  const u = unit(), n = u.full || usualFull();
+  return html`<div class="field"><div class="line"><span>Volumes on a full shelf</span><${Stepper} label="Volumes on a full shelf" value=${n} min=${26} onChange=${x => x <= 80 && setSetting("unit", Object.assign(u, {full: x === usualFull() ? 0 : x}))}/></div><p class="soft">Count one full row of ordinary manga in your own wide BILLY and set it here. Every shelf in the app then holds what yours does.</p></div>`;
 }
 export const Finish = ({value, onPick}) => html`<div class="field"><span>Finish</span><div class="finishes">${[["", {t: "To match the room", face: "linear-gradient(135deg,#f3f2ee 0 33%,#c9a677 33% 66%,#2f2c2b 66%)"}], ...Object.entries(FINISHES)].map(([k, f]) => html`<button type="button" aria-pressed=${(value || "") === k} aria-label=${f.t} title=${f.t} style=${"background:" + f.face} onClick=${() => onPick(k)}></button>`)}</div></div>`;
 
@@ -250,6 +256,7 @@ function CaseSheet({id, setId, onClose}) {
     <label class="field"><span>Name</span><input value=${c.name} placeholder=${"Bookcase " + (at + 1)} onChange=${e => save({name: e.target.value.trim()})}/></label>
     <div class="field"><span>Size</span><select value=${c.size} onChange=${e => refit(e.target.value, SIZES[e.target.value].rows)}>${Object.entries(SIZES).map(([k, s]) => html`<option value=${k}>BILLY ${s.w} × 28 × ${s.h} cm (${s.t.toLowerCase()})</option>`)}</select></div>
     <div class="line"><span>Rows of books</span><${Stepper} label="Rows" value=${c.heights.length} min=${parts(c.size).length} onChange=${n => n <= maxRows(c.size) ? refit(c.size, n) : toast("More than " + maxRows(c.size) + " rows would be too low for manga.")}/></div>
+    <${Full}/>
     <p class="soft">${c.heights.map(h => h.toFixed(0)).join(", ")} cm tall, top to bottom. Ordinary manga needs 19.</p>
     <${Finish} value=${c.finish} onPick=${finish => save({finish})}/>
     <${Switch} on=${c.deep === 2} onChange=${x => save({deep: x ? 2 : 1})}>Two rows deep</${Switch}><${Switch} on=${c.doors} onChange=${doors => save({doors})}>Glass doors</${Switch}>

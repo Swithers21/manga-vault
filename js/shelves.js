@@ -3,7 +3,7 @@
 //   The tall one has a fixed shelf in the middle and the rest move on pegs; a shelf holds 30 kg (14 on the narrow one).
 import {db} from "./store.js";
 import {whole, sortSeries, seriesOf, KIND_ORDER} from "./books.js";
-import {weightOf} from "./formats.js";
+import {weightOf, PER_PAGE, USUAL} from "./formats.js";
 import {OBJECTS} from "./objects.js";
 
 export const SIZES = {"80x202": {t: "Tall, wide", w: 80, h: 202, rows: 6}, "40x202": {t: "Tall, narrow", w: 40, h: 202, rows: 6}, "80x237": {t: "Tall, wide, with height extension", w: 80, h: 237, rows: 7}, "40x237": {t: "Tall, narrow, with height extension", w: 40, h: 237, rows: 7}, "80x106": {t: "Low, wide", w: 80, h: 106, rows: 3}, "40x106": {t: "Low, narrow", w: 40, h: 106, rows: 3}};
@@ -40,12 +40,19 @@ export function sizeOf(key) {
   const b = memo().get(key);
   if (!b) return {w: 0, h: 0, d: 0, kg: 0};
   const {e, v} = whole(b), h = (e && e.h) || 19, d = (e && e.d) || 12.7;
-  const t = v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 280) && !e.own ? thick(e, v.pages) : e.t) : 1.6;
+  const t = (v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 280) && !e.own ? thick(e, v.pages) : thickOf(e)) : USUAL) * likeYours();
   // (a big or boxed book faces out? No: spine out, always)
   return {w: t, h, d, kg: weightOf(e ? e.kind : "single", h, d, t)};
 }
 // (a page count far from the rest of its set is a slip in the lists, not a fat book)
-const thick = (e, p) => e.kind === "single" ? Math.min(e.t * 1.2, Math.max(e.t * 0.82, p * 0.0082)) : Math.max(0.9, Math.round((p <= 280 ? p * 0.0082 : 2.3 + (p - 280) * 0.0062) * 100) / 100 + (e.kind === "deluxe" ? 0.35 : 0));
+// (the first lists had ordinary volumes a little too thin: those are put right here till they're looked at again)
+export const thickOf = e => !e.own && e.tv !== 2 && (e.kind === "single" || e.kind === "novel") ? Math.round(e.t * PER_PAGE / 0.0082 * 100) / 100 : e.t;
+// how many ordinary volumes fill one of your own shelves, when you've counted: everything is drawn to match
+export const usualFull = () => Math.floor(innerWidth("80x202") / USUAL);
+let lk0 = null, lk1 = 1;
+export const likeYours = () => { if (lk0 !== db.settings) { lk0 = db.settings; lk1 = measured(unit().full); } return lk1; };
+const measured = n => { return n ? Math.min(1.7, Math.max(0.5, innerWidth("80x202") / (n * USUAL + 0.4))) : 1; };
+const thick = (e, p) => e.kind === "single" ? Math.min(thickOf(e) * 1.2, Math.max(thickOf(e) * 0.82, p * PER_PAGE)) : Math.max(0.9, Math.round((p <= 280 ? p * PER_PAGE : 2.55 + (p - 280) * 0.0062) * 100) / 100 + (e.kind === "deluxe" ? 0.35 : 0));
 let m0 = null, m1 = new Map();
 function memo() { if (m0 !== db.books) { m0 = db.books; m1 = new Map(db.books.map(b => [b.id, b])); } return m1; }
 export const widthOf = keys => keys.reduce((t, k) => t + sizeOf(k).w, 0);
@@ -64,7 +71,7 @@ export function setsInOrder(by) {
   if (by === "color") sets.sort((a, b) => hue(a.s.color) - hue(b.s.color));
   return sets;
 }
-// opts: {by, size, deep (2: a second row behind), rows (0: shelves set to the books)}. Returns [{rows: [{h, front, back}]}]
+// opts: {by, size, deep (2: a second row behind), rows (how many; 0: as many shelves as the books leave room for)}. Returns [{rows: [{h, front, back}]}]
 export function arrange(sets, opts) {
   const {size, deep} = opts, W = innerWidth(size), ps = parts(size), max = loadOf(size);
   // first, rows as full as they go, each as tall as its tallest book; a set carries on to the next row
@@ -75,7 +82,7 @@ export function arrange(sets, opts) {
     const z = sizeOf(k);
     if (!cur) fresh();
     // (books of quite different heights don't share a shelf: a deluxe edition would cost a whole row of manga its place)
-    const clash = cur.h && Math.abs(cur.h - z.h) > 4 && cur.w > W * 0.55, heavy = cur.kg + z.kg > max;
+    const clash = !opts.rows && cur.h && Math.abs(cur.h - z.h) > 4 && cur.w > W * 0.55, heavy = cur.kg + z.kg > max;
     if (!heavy && !clash && cur.w + z.w <= W) { cur.front.push(k); cur.w += z.w; }
     else if (!heavy && !clash && deep === 2 && z.d <= 13.2 && cur.front.every(f => sizeOf(f).d <= 13.2) && cur.bw + z.w <= W) { cur.back.push(k); cur.bw += z.w; }
     else { fresh(); cur.front.push(k); cur.w = z.w; }
@@ -109,8 +116,11 @@ export function arrange(sets, opts) {
 }
 
 // ---------- the bookcases as they stand ----------
-export const UNIT = {size: "80x202", finish: "", doors: false, deep: 1, rows: 0};
+// (inside: "" as IKEA sells it, "fit" with extra shelves wherever the books leave room, or a number of rows. full: how many
+// ordinary volumes fill one of your real shelves, once you've counted)
+export const UNIT = {size: "80x202", finish: "", doors: false, deep: 1, inside: "", full: 0};
 export const unit = () => Object.assign({}, UNIT, db.settings.unit);
+export const rowsOf = u => u.inside === "fit" ? 0 : +u.inside || SIZES[u.size].rows;
 export const arrangement = () => Object.assign({mode: "auto", by: "title"}, db.settings.arrange);
 let last = null;
 export function bookcases() {
@@ -123,16 +133,16 @@ export function bookcases() {
       rows: c.heights.map((h, i) => { const r = {h, front: (c.shelves[i] || []).filter(ok), back: ((c.back || [])[i] || []).filter(ok)}; for (const k of [...r.front, ...r.back]) on.add(k); return r; })}));
     out = {cases, pile: db.books.filter(b => !on.has(b.id)).map(b => b.id), own: true};
   } else {
-    const list = arrange(setsInOrder(a.by), {size: u.size, deep: u.deep, rows: u.rows});
+    const list = arrange(setsInOrder(a.by), {size: u.size, deep: u.deep, rows: rowsOf(u)});
     out = {cases: list.map((c, i) => Object.assign(c, {id: "auto" + i, name: "", size: u.size, finish: u.finish, doors: u.doors, deep: u.deep})), pile: [], own: false};
   }
   last = {sig, out};
   return out;
 }
-// room left, in volumes of ordinary manga: what a shelf 1.6 cm a book still takes
+// room left, in volumes of ordinary manga
 export function room(list) {
   let left = 0, used = 0, all = 0;
-  for (const c of list) for (const r of c.rows) { const W = innerWidth(c.size) * (c.deep === 2 ? 2 : 1), w = widthOf(r.front) + widthOf(r.back); used += w; all += W; if (r.h >= 19.3) left += Math.floor(Math.max(0, W - w) / 1.62); }
+  for (const c of list) for (const r of c.rows) { const W = innerWidth(c.size) * (c.deep === 2 ? 2 : 1), w = widthOf(r.front) + widthOf(r.back); used += w; all += W; if (r.h >= 19.3) left += Math.floor(Math.max(0, W - w) / (USUAL * likeYours())); }
   return {left, used, all};
 }
 // taking over from the automatic arrangement: the bookcases as they stand now, yours to change

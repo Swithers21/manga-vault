@@ -1,10 +1,11 @@
 // One series: each edition's volumes, the ones you have and the ones you need, where to buy them, and what else there is
 // in the same story: side stories, spin-offs and light novels.
 import {html, useState, useEffect, Icon, Cover, Seg, Sheet, Switch, plural, ranges, readRanges, money, moneyBig, fmtDate, toast, copyText, Empty} from "../ui.js";
-import {db, useDb, put, remove} from "../store.js";
-import {seriesOf, edState, seriesState, collecting, bookId, owned, booksOf, addVolumes, setSeries, dropBook, mergeBooks, keepInfo, READING, KINDS, volName, missingText, isOut, totalOf, volOf} from "../books.js";
+import {db, useDb, put, remove, setSetting} from "../store.js";
+import {seriesOf, edState, seriesState, collecting, bookId, owned, booksOf, addVolumes, setSeries, dropBook, mergeBooks, keepInfo, READING, KINDS, volName, volTitle, missingText, isOut, totalOf, volOf} from "../books.js";
 import {findBooks, seriesInfo, picture} from "../lookup.js";
 import {LAYOUTS, FONTS, lookOf, specOf, Spine} from "../spines.js";
+import {thickOf} from "../shelves.js";
 import {myShops, SHOPS, linkTo, volumeQuery, lotQuery, setQuery, compareLink} from "../shops.js";
 import {back, go} from "../nav.js";
 import {BookSheet} from "./book.js";
@@ -64,13 +65,17 @@ export function OneScreen({id}) {
       <button type="button" class="danger" onClick=${() => { const b = remove("books", have.map(y => y.id)), z = remove("series", id); go("series"); toast(s.title + " removed" + (have.length ? " with its " + plural(have.length, "book") : ""), () => { z(); b(); }); }}><${Icon} name="trash"/><span>Remove this series<small>${have.length ? "Takes its " + plural(have.length, "book") + " off your shelves" : ""}</small></span></button></div></${Sheet}>` : null}
   </div>`;
 }
+// Buying: pick a shop once, then every button goes there
 export function BuySheet({s, e, list, onClose}) {
-  const [at, setAt] = useState(null), shops = myShops(), many = list.length > 1;
-  return html`<${Sheet} title=${many ? "Buy what's missing" : "Buy " + volName(e, list[0]).toLowerCase()} onClose=${onClose}>
-    ${many && e.kind !== "box" ? html`<div class="field"><span>All at once</span><p class="soft">You need ${ranges(list.map(v => v.n))}. Lots are often the cheapest way to fill a long gap.</p><div class="acts"><a class="btn" target="_blank" rel="noopener" href=${linkTo("ebay", lotQuery(s, e))}>Lots on eBay</a><a class="btn" target="_blank" rel="noopener" href=${linkTo("mercari", lotQuery(s, e))}>Lots on Mercari</a>${shops.filter(k => k !== "ebay" && k !== "mercari").slice(0, 3).map(k => html`<a class="btn" target="_blank" rel="noopener" href=${linkTo(k, setQuery(s, e))}>${SHOPS[k][0]}</a>`)}</div></div>` : null}
-    <ul class="plain buy">${list.map(v => { const q = volumeQuery(s, e, v), on = !many || at === v.n; return html`<li key=${v.n}><button type="button" class="buy-h" aria-expanded=${on} onClick=${() => setAt(on ? null : v.n)}><${Cover} s=${s} ed=${e} v=${v} w=${80}/><span><b>${volName(e, v)}</b><small>${v.date ? (isOut(v) ? "Out " : "Coming ") + fmtDate(v.date) + ". " : ""}About ${money(v.price || e.price)} new</small></span>${many ? html`<${Icon} name=${on ? "down" : "chevron"}/>` : null}</button>
-      ${on ? html`<div class="acts">${shops.map(k => html`<a class="btn" target="_blank" rel="noopener" href=${linkTo(k, q)}>${SHOPS[k][0]}</a>`)}${v.isbn ? html`<a class="btn" target="_blank" rel="noopener" href=${compareLink(v.isbn)}>Compare prices</a>` : null}<button type="button" class="btn main" onClick=${() => { const undo = addVolumes(s, e.id, [v.n]); toast(volName(e, v) + " is on your shelf", undo); if (!many) onClose(); }}>Got it</button></div>` : null}</li>`; })}</ul>
-    <p class="soft">Prices are on each shop's page. Choose which shops show here in <a href="#/settings">Settings</a>.</p></${Sheet}>`;
+  const shops = myShops(), many = list.length > 1, withIsbn = list.some(v => v.isbn), [at, setAt] = useState(shops.includes(db.settings.shopAt) || db.settings.shopAt === "compare" && withIsbn ? db.settings.shopAt : shops[0] || "amazon");
+  const pick = k => { setAt(k); setSetting("shopAt", k); }, lots = at === "ebay" || at === "mercari", name = at === "compare" ? "BookFinder" : SHOPS[at][0], got = v => { const undo = addVolumes(s, e.id, [v.n]); toast(volName(e, v) + " is on your shelf", undo); if (!many) onClose(); };
+  const to = v => at === "compare" ? v.isbn ? compareLink(v.isbn) : null : linkTo(at, volumeQuery(s, e, v));
+  const Line = v => html`<li key=${v.n}><${Cover} s=${s} ed=${e} v=${v} w=${120}/><span class="row-t"><b>${volTitle(e, v)}</b><small>About ${money(v.price || e.price)} new${v.date && !isOut(v) ? ". Out " + fmtDate(v.date) : ""}</small></span><button type="button" class="btn quiet" onClick=${() => got(v)}>Got it</button>${to(v) ? html`<a class="btn main" target="_blank" rel="noopener" href=${to(v)} aria-label=${"Find " + volName(e, v) + " on " + name}>Find<${Icon} name="link"/></a>` : html`<span class="btn main" aria-disabled="true" style="opacity:.4">Find</span>`}</li>`;
+  return html`<${Sheet} title=${s.title} onClose=${onClose}><p class="buy-need">${many ? html`You need <b>${ranges(list.map(v => v.n))}</b> (${plural(list.length, "volume")})` : html`<b>${volTitle(e, list[0])}</b>${e.id === "std" ? "" : ", " + e.name}`}</p>
+    <div class="buy-at"><h3>Where to look</h3><div class="chips" role="group" aria-label="Shop">${shops.map(k => html`<button type="button" aria-pressed=${k === at} onClick=${() => pick(k)}>${SHOPS[k][0]}</button>`)}${withIsbn ? html`<button type="button" aria-pressed=${at === "compare"} onClick=${() => pick("compare")}>Compare prices</button>` : null}</div></div>
+    ${many && e.kind !== "box" && at !== "compare" ? html`<div class="buy-lot"><h3>${lots ? "Several at once" : "The whole series"}</h3><a class="btn main" target="_blank" rel="noopener" href=${linkTo(at, lots ? lotQuery(s, e) : setQuery(s, e))}>${lots ? "See lots on " + name : "See it all on " + name}<${Icon} name="link"/></a>${lots ? html`<p class="soft">A lot is a bundle of used volumes, often the cheapest way to fill a long gap.</p>` : null}</div>` : null}
+    <div class="buy-one">${many ? html`<h3>One at a time</h3>` : null}<ul class="plain buy">${list.map(Line)}</ul></div>
+    <p class="soft">Buttons open the search on ${name}. Tap “Got it” once a volume is yours. Choose your shops in <a href="#/settings">Settings</a>.</p></${Sheet}>`;
 }
 function Have({s, e, onClose}) {
   const [text, setText] = useState(""), ns = readRanges(text).filter(n => !owned().has(bookId(s.id, e.id, n)));
@@ -86,7 +91,7 @@ function SpineSheet({s, e, onClose}) {
     <div class="field"><span>Color</span><span class="join"><input type="color" value=${look.color || s.color || "#5b6472"} onChange=${x => set({color: x.target.value})}/><button type="button" class="btn" disabled=${!look.color} onClick=${() => set({color: ""})}>From each cover</button></span></div></${Sheet}>`;
 }
 function EditEdition({s, e, onClose, onEd}) {
-  const n = e.vols.length ? e.vols[e.vols.length - 1].n : 0, [f, setF] = useState({name: e.name, count: String(n), h: e.h, d: e.d, t: e.t, price: e.price, kind: e.kind}), [skip, setSkip] = useState(ranges(e.vols.filter(v => v.skip).map(v => v.n)));
+  const n = e.vols.length ? e.vols[e.vols.length - 1].n : 0, [f, setF] = useState({name: e.name, count: String(n), h: e.h, d: e.d, t: thickOf(e), price: e.price, kind: e.kind}), [skip, setSkip] = useState(ranges(e.vols.filter(v => v.skip).map(v => v.n)));
   const F = (k, label, more) => html`<label class="field"><span>${label}</span><input value=${f[k]} inputmode=${k === "name" ? "text" : "decimal"} onInput=${x => setF(Object.assign({}, f, {[k]: x.target.value}))} ...${more || {}}/></label>`;
   const save = () => { const c = Math.max(0, Math.min(400, parseInt(f.count) || 0)), sk = new Set(readRanges(skip)), m = new Map(e.vols.map(v => [v.n, v])); for (let i = 1; i <= c; i++) if (!m.has(i)) m.set(i, {n: i, own: true}); const has = new Set(booksOf(s.id).filter(b => b.ed === e.id).map(b => b.n)), vols = [...m.values()].filter(v => v.n <= c || has.has(v.n)).sort((a, b) => a.n - b.n).map(v => { const o = Object.assign({}, v); if (sk.has(v.n)) o.skip = true; else delete o.skip; return o; }), num = (x, d) => { const y = parseFloat(x); return y > 0 ? y : d; }; setSeries(s, {eds: s.eds.map(z => z.id === e.id ? Object.assign({}, z, {name: f.name.trim() || z.name, kind: f.kind, h: num(f.h, z.h), d: num(f.d, z.d), t: num(f.t, z.t), price: num(f.price, z.price), vols, own: true}) : z)}); toast("Saved"); onClose(); };
   const add = () => { const id = "own" + Date.now().toString(36), b = blankEdition(s.kind, id, "New edition"); setSeries(s, {eds: s.eds.concat(b)}); onEd(id); onClose(); toast("Added. Open “Edit this edition” to set its name and volumes."); };

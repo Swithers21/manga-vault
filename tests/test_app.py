@@ -129,13 +129,24 @@ class App(unittest.TestCase):
         p = self.open()
         for size in ("80x202", "40x202", "80x237", "40x237", "80x106", "40x106"):
             for deep in (1, 2):
-                r = p.evaluate("""([size, deep]) => { mgv.store.setSetting('unit', {size, deep, rows: 0, finish: '', doors: false}); const S = mgv.shelves, {cases} = S.bookcases(), on = cases.flatMap(c => c.rows.flatMap(r => [...r.front, ...r.back]));
+                for inside in ("", "fit"):
+                  r = p.evaluate("""([size, deep, inside]) => { mgv.store.setSetting('unit', {size, deep, inside, finish: '', doors: false}); const S = mgv.shelves, {cases} = S.bookcases(), on = cases.flatMap(c => c.rows.flatMap(r => [...r.front, ...r.back]));
                   return {n: on.length, once: new Set(on).size, wide: cases.every(c => c.rows.every(r => S.widthOf(r.front) <= S.innerWidth(size) + .02 && S.widthOf(r.back) <= S.innerWidth(size) + .02)), tall: cases.every(c => c.rows.every(r => S.tallest([...r.front, ...r.back]) <= r.h + .01)),
-                    sum: cases.map(c => c.rows.reduce((t, r) => t + r.h, 0) + (c.rows.length - 1) * 2), clear: S.parts(size).reduce((t, x) => t + x, 0) + (S.parts(size).length - 1) * 2}; }""", [size, deep])
-                self.assertEqual((r["n"], r["once"]), (64, 64), (size, deep))
-                self.assertTrue(r["wide"] and r["tall"], (size, deep, r))
-                for s in r["sum"]:
+                    sum: cases.map(c => c.rows.reduce((t, r) => t + r.h, 0) + (c.rows.length - 1) * 2), clear: S.parts(size).reduce((t, x) => t + x, 0) + (S.parts(size).length - 1) * 2}; }""", [size, deep, inside])
+                  self.assertEqual((r["n"], r["once"]), (64, 64), (size, deep))
+                  self.assertTrue(r["wide"] and r["tall"], (size, deep, r))
+                  for s in r["sum"]:
                     self.assertAlmostEqual(s, r["clear"], delta=0.1, msg=str((size, deep)))
+
+    def test_holds_what_a_real_one_holds(self):
+        p = self.open()
+        fill = "() => { const S = mgv.shelves, c = S.bookcases().cases[0]; return [c.rows.length, S.usualFull(), mgv.shelves.sizeOf('a101/std/6').w]; }"
+        rows, full, w = p.evaluate(fill)
+        self.assertEqual(rows, 6)                 # (one fixed shelf, four on pegs and the bottom)
+        self.assertTrue(40 <= full <= 45, full)   # (volumes of ordinary manga side by side on 76 cm)
+        self.assertAlmostEqual(w, 1.84, delta=0.03)   # (202 pages)
+        p.evaluate("mgv.store.setSetting('unit', {full: 38})")
+        self.assertAlmostEqual(p.evaluate(fill)[2] / w, 76 / (38 * 1.77 + .4), delta=0.02)
 
     def test_billy_rows(self):
         p = self.open()
@@ -163,6 +174,7 @@ class App(unittest.TestCase):
 
     def test_shelf_too_low(self):
         p = self.open()
+        p.evaluate("mgv.store.setSetting('unit', {inside: '8'})")
         p.click("[aria-label='Arrange the shelves']")
         p.click("text=I'll arrange it")
         p.click(".zoom .fit")
@@ -215,11 +227,14 @@ class App(unittest.TestCase):
     # ---------- buying, value, picking ----------
     def test_shop_links(self):
         p = self.open(PHONE, "#/shop")
-        p.click(".gap:has-text('Quiet Kitchen') >> text=/^Buy$/")
-        p.click(".buy-h >> nth=0")
-        links = p.eval_on_selector_all(".buy a", "l => l.map(a => a.href)")
-        q = parse_qs(urlparse(next(u for u in links if "ebay" in u)).query)
-        self.assertEqual(q["_nkw"], ["Quiet Kitchen vol 4 manga"])
+        p.click(".set-card:has-text('Quiet Kitchen') >> text=/^Shop for/")
+        links = []
+        for shop in p.locator(".buy-at button").all():   # (pick a shop once: every button goes there)
+            shop.click()
+            links += p.eval_on_selector_all(".sheet a[target]", "l => l.map(a => a.href)")
+        self.assertGreater(len({urlparse(u).netloc for u in links}), 4)
+        found = [parse_qs(urlparse(u).query)["_nkw"][0] for u in links if "ebay" in u]
+        self.assertIn("Quiet Kitchen vol 4 manga", found)
         self.assertTrue(all(u.startswith("https://") for u in links))
 
     def test_value_adds_up(self):

@@ -5,7 +5,7 @@ import {db, put, nudge} from "./store.js";
 import {picture, isbnPicture} from "./lookup.js";
 import {whole, seriesOf} from "./books.js";
 import {spinePic, coverPic} from "./photos.js";
-import {sizeOf} from "./shelves.js";
+import {sizeOf, thickOf, likeYours} from "./shelves.js";
 
 // ---------- lettering ----------
 export const FONTS = {dela: ["Dela Gothic One", "Heavy"], anton: ["Anton", "Tall"], bowlby: ["Bowlby One", "Round and loud"], bangers: ["Bangers", "Comic"], reggae: ["Reggae One", "Battle"], rocknroll: ["RocknRoll One", "Upbeat"], potta: ["Potta One", "Brush"], bebas: ["Bebas Neue", "Poster"], oswald: ["Oswald", "Narrow"], bungee: ["Bungee", "Sign"],
@@ -57,9 +57,9 @@ function fit(font, text, len, across) {
   return best;
 }
 const specs = new Map();
-let specsFor = null;
+let specsFor = null, specsAt = 1;
 export function specOf(id) {
-  if (specsFor !== db.series) { specsFor = db.series; specs.clear(); }
+  if (specsFor !== db.series || specsAt !== likeYours()) { specsFor = db.series; specsAt = likeYours(); specs.clear(); }
   if (specs.has(id)) return specs.get(id);
   const b = db.books.find(x => x.id === id);
   if (!b) return null;
@@ -69,7 +69,7 @@ export function specOf(id) {
   const w = z.w, h = z.h, o = {id, w, h, n: v && v.n != null ? v.n : b.n, layout: look.layout, font: FONTS[look.font] ? look.font : "dela", pub: ({"VIZ Media": "VIZ", "Yen Press": "Yen", "Seven Seas": "7 Seas", "Dark Horse": "DH", "One Peace Books": "OPB", "Square Enix": "SQEX", Kodansha: "KC"})[e.pub] || (e.pub || "").split(" ")[0].slice(0, 6), qty: b.qty || 1, title: s.title, vol: v, e};
   const art = {jump: 5, band: 5.6, dark: 6, split: 4.4, novel: 4.6}[look.layout] || 0;
   // (the set's lettering lines up from book to book, though some are thicker than others)
-  const base = e.t && Math.abs(w - e.t) / e.t < 0.4 ? Math.min(e.t, w * 1.12) : w, even = e.t && Math.abs(w - e.t) / e.t < 0.4 ? e.t : w;
+  const et = thickOf(e) * likeYours(), near = et && Math.abs(w - et) / et < 0.4, base = near ? Math.min(et, w * 1.12) : w, even = near ? et : w;
   o.art = Math.min(art, even * 3.4);
   o.numH = Math.min(3, Math.max(1.5, even * 0.95));
   if (look.layout === "jump") Object.assign(o, {bg: "#f6f4ee", ink: readable(main, "#f6f4ee"), numBg: readable(main, "#ffffff", 4), numInk: "#ffffff"});

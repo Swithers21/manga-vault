@@ -70,7 +70,7 @@ export function timeNow(room) {
 // the app's own colors, to go with the room
 export function dress() {
   const r = theRoom(), [mode, bg, panel, ink, accent] = r.pal, root = document.documentElement, on = contrast(accent, "#ffffff") >= 4.3 ? "#ffffff" : "#14110f";
-  const v = {bg, panel, ink, accent, "on-accent": on, soft: mix(ink, panel, 0.36), line: mix(ink, panel, mode === "dark" ? 0.8 : 0.84), sunk: mix(ink, bg, mode === "dark" ? 0.9 : 0.93), "accent-text": readable(accent, panel, 4.6)};
+  const v = {bg, panel, ink, accent, "on-accent": on, soft: mix(ink, panel, mode === "dark" ? 0.24 : 0.28), line: mix(ink, panel, mode === "dark" ? 0.8 : 0.84), sunk: mix(ink, bg, mode === "dark" ? 0.9 : 0.93), "accent-text": readable(accent, panel, 4.6)};
   const css = ":root{color-scheme:" + mode + ";" + Object.entries(v).map(([k, x]) => "--" + k + ":" + x).join(";") + "}";
   let e = document.getElementById("mgv-dress");
   if (!e) { e = document.createElement("style"); e.id = "mgv-dress"; document.head.appendChild(e); }

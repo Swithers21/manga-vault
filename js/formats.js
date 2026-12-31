@@ -18,11 +18,14 @@ export function sizeFor(kind, pub, ed) {
   return {h: s[0], d: s[1]};
 }
 const PAGES = {single: 200, novel: 240, omnibus: 580, deluxe: 480, art: 200};
+// a page of an English volume, as they measure on a real shelf: 192 pages is 1.75 cm, 208 is 1.9
+export const PER_PAGE = 0.0091, USUAL = 1.77;
 export function thicknessFor(kind, pages, ed) {
   if (kind === "box") return 24;
+  if (ed === "colossal") return 4.2;
   const p = pages || (ed === "special" || ed === "color" ? 200 : PAGES[kind] || 200);
   // (thin paper in the thick ones; a hard cover adds its boards)
-  const t = (p <= 280 ? p * 0.0082 : 2.3 + (p - 280) * 0.0062) + (kind === "deluxe" && ed !== "special" ? 0.35 : 0);
+  const t = (p <= 280 ? p * PER_PAGE : 2.55 + (p - 280) * 0.0062) + (kind === "deluxe" && ed !== "special" ? 0.35 : 0);
   return Math.round(Math.min(9, Math.max(0.8, t)) * 100) / 100;
 }
 // new, off a shop's shelf (the price printed on the back varies a little by book)
