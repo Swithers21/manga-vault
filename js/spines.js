@@ -96,7 +96,7 @@ export function specOf(id) {
   specs.set(id, o);
   return o;
 }
-export const artOf = o => (coverPic(o.id)) || (o.vol && (isbnPicture(o.vol.isbn, o.e.pub) || amazonPicture(o.vol.isbn) || picture(o.vol.img, 160))) || null;
+export const artOf = o => (coverPic(o.id)) || (o.vol && (amazonPicture(o.vol.isbn) || picture(o.vol.img, 160) || isbnPicture(o.vol.isbn, o.e.pub))) || null;
 
 const css = u => "url(\"" + String(u).replace(/["\\\n]/g, "") + "\")";
 // One spine. far: seen from across the room, so only its colors; else its art and lettering

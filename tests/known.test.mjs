@@ -76,3 +76,12 @@ test("every hand-checked edition is under its series' name, with good numbers", 
     for (const [, isbn] of e.vols) assert.ok(okIsbn(isbn), isbn);
   }
 });
+
+test("ISBNs the lists get wrong are put right, in new and kept series", async () => {
+  const {completed} = await import("../js/lookup.js");
+  const s = {title: "Dragon Ball", kind: "manga", eds: [{id: "z", vols: [{n: 1, isbn: "9781591165057", own: true}, {n: 17, isbn: "9781591165057"}]}]};
+  const [z] = completed(s).editions;
+  assert.deepEqual(z.vols.map(v => v.isbn), ["9781569319307", "9781591165057"]);
+  const {knownIsbns} = await import("../js/known.js");
+  for (const [t, ed] of [["Dragon Ball", "z"], ["Ayashimon", "std"], ["Tokyo Ghoul:re", "std"]]) for (const i of Object.values(knownIsbns("manga", t)[ed])) assert.ok(okIsbn(i), i);
+});

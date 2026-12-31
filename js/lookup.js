@@ -3,7 +3,7 @@
 // all asked straight from this device: Open Library (printed books, by ISBN), Wikipedia (volume lists with English dates,
 // including ones not out yet) and Apple Books (covers of single volumes and novels). No keys, nothing kept anywhere else.
 import {sizeFor, thicknessFor, listPriceFor} from "./formats.js";
-import {knownSearch, knownVolumes, knownIsbn, knownEditions} from "./known.js";
+import {knownSearch, knownVolumes, knownIsbn, knownEditions, knownIsbns} from "./known.js";
 
 // ---------- who publishes it, by the start of its ISBN ----------
 const PREFIXES = [
@@ -312,12 +312,18 @@ export async function findBooks(s, onStep) {
   ]);
   if (!ol.length && !wiki.length && !apple.length && [asked.ol, asked.wiki, asked.apple].every(x => typeof x === "string")) { const e = new Error("The book lists can't be reached right now."); e.offline = true; throw e; }
   const out = assemble({ol, wiki, apple}, names, novelSeries, s), fix = knownEditions(s.kind, s.title);
+  out.editions = rightIsbns(out.editions, s);
   if (fix) out.editions = out.editions.filter(e => !fix.drop.includes(e.id) && !fix.add.some(x => x.id === e.id)).concat(fix.add.map(e => madeEdition(e, e.vols)));
   return Object.assign(out, {asked, drop: fix ? fix.drop : []});
 }
+function rightIsbns(editions, s) {
+  const right = knownIsbns(s.kind, s.title);
+  return right ? editions.map(e => right[e.id] ? Object.assign({}, e, {vols: e.vols.map(v => right[e.id][v.n] && v.isbn !== right[e.id][v.n] ? Object.assign({}, v, {isbn: right[e.id][v.n], c: undefined}) : v)}) : e) : editions;
+}
 export function completed(s) {
-  const fix = knownEditions(s.kind, s.title);
-  return fix ? {editions: fix.add.map(e => madeEdition(e, e.vols)), drop: fix.drop} : null;
+  const fix = knownEditions(s.kind, s.title), right = knownIsbns(s.kind, s.title);
+  if (!fix && !right) return null;
+  return {editions: (right ? rightIsbns(s.eds.filter(e => right[e.id]), s) : []).concat(fix ? fix.add.map(e => madeEdition(e, e.vols)) : []), drop: fix ? fix.drop : []};
 }
 function madeEdition({id, name, kind, pub, pages}, vols) {
   const z = sizeFor(kind, pub, id);

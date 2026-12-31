@@ -33,6 +33,13 @@ const EDITIONS = {
     [1, "9781646519781", "2024-02-06"], [2, "9781646519798", "2024-04-23"], [3, "9781646519804", "2024-06-18"], [4, "9781646519811", "2024-09-03"],
     [5, "9781646519828", "2024-11-05"], [6, "9781646519835", "2025-02-04"], [7, "9781646519842", "2025-05-06"], [8, "9781646519859", "2025-09-02"]], 3)}]}
 };
+// ISBNs the lists give the wrong book's: by series, edition and volume
+const ISBNS = {
+  "manga:dragon ball": {z: {1: "9781569319307", 2: "9781569319314", 3: "9781569319321", 4: "9781569319338", 5: "9781569319345", 6: "9781569319352", 7: "9781569319369", 8: "9781569319376", 9: "9781569319383", 10: "9781569319390"}},
+  "manga:ayashimon": {std: {3: "9781974738731"}},
+  "manga:tokyo ghoul re": {std: {1: "9781421594965"}}
+};
+export const knownIsbns = (kind, title) => ISBNS[(kind === "novel" ? "novel:" : "manga:") + words(title).join(" ")] || null;
 export const knownEditions = (kind, title) => EDITIONS[(kind === "novel" ? "novel:" : "manga:") + words(title).join(" ")] || null;
 const words = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 const series = ([title, author]) => ({al: null, title, names: [], author, kind: "novel"});
