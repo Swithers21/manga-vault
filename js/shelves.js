@@ -73,7 +73,7 @@ export function setsInOrder(by) {
 }
 // opts: {by, size, deep (2: a second row behind), rows (how many; 0: as many shelves as the books leave room for)}. Returns [{rows: [{h, front, back}]}]
 export function arrange(sets, opts) {
-  const {size, deep} = opts, W = innerWidth(size), ps = parts(size), max = loadOf(size);
+  const {size, deep} = opts, W = innerWidth(size), ps = parts(size), max = loadOf(size), bay = opts.rows ? Math.min(...evenRows(size, opts.rows)) : 0;
   // first, rows as full as they go, each as tall as its tallest book; a set carries on to the next row
   const rows = [];
   let cur = null;
@@ -82,7 +82,7 @@ export function arrange(sets, opts) {
     const z = sizeOf(k);
     if (!cur) fresh();
     // (books of quite different heights don't share a shelf: a deluxe edition would cost a whole row of manga its place)
-    const clash = !opts.rows && cur.h && Math.abs(cur.h - z.h) > 4 && cur.w > W * 0.55, heavy = cur.kg + z.kg > max;
+    const clash = Math.max(cur.h, z.h) + 0.5 > bay && cur.h && Math.abs(cur.h - z.h) > 4 && cur.w > W * 0.55, heavy = cur.kg + z.kg > max;
     if (!heavy && !clash && cur.w + z.w <= W) { cur.front.push(k); cur.w += z.w; }
     else if (!heavy && !clash && deep === 2 && z.d <= 13.2 && cur.front.every(f => sizeOf(f).d <= 13.2) && cur.bw + z.w <= W) { cur.back.push(k); cur.bw += z.w; }
     else { fresh(); cur.front.push(k); cur.w = z.w; }
@@ -95,9 +95,15 @@ export function arrange(sets, opts) {
   do {
     const c = {rows: []};
     if (opts.rows) {
-      for (const h of evenRows(size, opts.rows)) {
-        const r = rows[i];
+      // (books too tall for one: the shelf above them comes out, except the fixed one in the middle)
+      const hs = evenRows(size, opts.rows), ends = [];
+      ps.reduce((t, P) => { ends.push(t + P); return t + P + BOARD; }, 0);
+      for (let j = 0, y = 0; j < hs.length; j++) {
+        const r = rows[i], end = ends.find(x => y < x - 0.1);
+        let h = hs[j];
+        while (r && r.h + 0.5 > h && j + 1 < hs.length && y + h + BOARD + hs[j + 1] <= end + 0.1) h += BOARD + hs[++j];
         if (r && r.h + 0.5 <= h) { c.rows.push({h, front: r.front, back: r.back}); i++; } else c.rows.push({h, front: [], back: []});
+        y += h + BOARD;
       }
       if (!c.rows.some(r => r.front.length) && i < rows.length) { c.rows = evenRows(size, ps.length).map(h => ({h, front: [], back: []})); const r = rows[i++]; c.rows[0].front = r.front; c.rows[0].back = r.back; }
     } else for (const P of ps) {

@@ -180,7 +180,7 @@ class App(unittest.TestCase):
         p.click(".zoom .fit")
         p.wait_for_timeout(300)
         p.evaluate("document.querySelector('.sp[data-k=\"a105/deluxe/1\"]').click()")
-        p.evaluate("document.querySelectorAll('.row')[1].click()")
+        p.evaluate("document.querySelectorAll('.row')[2].click()")
         self.assertIn("cm tall", p.inner_text(".toast"))
 
     # ---------- real spines ----------
