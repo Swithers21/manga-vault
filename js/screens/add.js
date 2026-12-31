@@ -13,7 +13,7 @@ export const Tile = ({r, onPick, note}) => { const have = db.series.find(s => s.
 
 export function AddScreen({tab, q}) {
   useDb();
-  const [t, setT] = useState(tab || "search"), [text, setText] = useState(q || ""), [kind, setKind] = useState("all"), [res, setRes] = useState(null), [err, setErr] = useState(""), [pick, setPick] = useState(null), turn = useRef(0);
+  const [t, setT] = useState(tab || "search"), [text, setText] = useState(tab === "list" ? "" : q || ""), [kind, setKind] = useState("all"), [res, setRes] = useState(null), [err, setErr] = useState(""), [pick, setPick] = useState(null), turn = useRef(0);
   useEffect(() => {
     const x = text.trim(), me = ++turn.current;
     if (t !== "search" || x.length < 2) { setRes(null); setErr(""); return; }
@@ -32,7 +32,7 @@ export function AddScreen({tab, q}) {
       ${err ? html`<p class="soft" role="status">${err}</p>` : null}
       ${res ? html`<div class="tiles">${res.map(r => html`<${Tile} key=${r.al} r=${r} onPick=${setPick}/>`)}</div>
         ${text.trim() ? html`<p class="soft">Not here? <button type="button" class="link" onClick=${() => setPick({al: null, title: text.trim(), names: [], kind: kind === "novel" ? "novel" : "manga"})}>Look for books called “${text.trim()}”</button></p>` : null}` : !text ? html`<p class="soft">Side stories, spin-offs and light novels have their own entries. Omnibuses and deluxe editions are inside each series.</p>` : null}` : null}
-    ${t === "list" ? html`<${FromList}/>` : null}
+    ${t === "list" ? html`<${FromList} first=${tab === "list" ? q : ""}/>` : null}
     ${t === "scan" ? html`<${Scan}/>` : null}
     ${pick ? html`<${AddSheet} r=${pick} onClose=${() => setPick(null)}/>` : null}
   </div>`;
@@ -82,8 +82,8 @@ export const pickEdition = (s, item) => {
   const part = s.eds.find(e => e.id !== "std" && plain(e.name) === plain(item.title));
   return part ? part.id : "std";
 };
-function FromList() {
-  const [text, setText] = useState(() => { try { return sessionStorage.getItem("mgv.list") || ""; } catch (e) { return ""; } }), [items, setItems] = useState(null), [state, setState] = useState(""), [done, setDone] = useState(null), [prog, setProg] = useState([0, 0]);
+function FromList({first}) {
+  const [text, setText] = useState(() => { if (first) return first; try { return sessionStorage.getItem("mgv.list") || ""; } catch (e) { return ""; } }), [items, setItems] = useState(null), [state, setState] = useState(""), [done, setDone] = useState(null), [prog, setProg] = useState([0, 0]);
   const read = async () => {
     const l = readList(text);
     if (!l.length) { setState("Write each series with its volume numbers, like “One Piece 1-40”."); return; }

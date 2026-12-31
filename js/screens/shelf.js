@@ -52,7 +52,7 @@ export function ShelfScreen() {
     const el = stage.current, h = hold.current;
     if (!scale || !h) return;
     if (h.raw) { el.scrollLeft = h.raw[0]; el.scrollTop = h.raw[1]; }
-    else if (h.first) { const c = el.querySelector(".case"); el.scrollTop = el.scrollHeight; if (c) el.scrollLeft = c.offsetLeft - Math.max(8, Math.min(170 * scale, (el.clientWidth - 162 * scale) / 2)); }
+    else if (h.first) { const c = el.querySelector(".case"); el.scrollTop = c ? c.offsetTop - 12 * scale : el.scrollHeight; if (c) el.scrollLeft = c.offsetLeft - Math.max(8, Math.min(170 * scale, (el.clientWidth - 162 * scale) / 2)); }
     else { el.scrollLeft = h.x * scale - h.px; el.scrollTop = h.y * scale - h.py; }
     hold.current = null;
   }, [scale]);

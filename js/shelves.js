@@ -40,7 +40,7 @@ export function sizeOf(key) {
   const b = memo().get(key);
   if (!b) return {w: 0, h: 0, d: 0, kg: 0};
   const {e, v} = whole(b), h = (e && e.h) || 19, d = (e && e.d) || 12.7;
-  const t = v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 320) && !e.own ? thick(e, v.pages) : e.t) : 1.6;
+  const t = v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 300) && !e.own ? thick(e, v.pages) : e.t) : 1.6;
   // (a big or boxed book faces out? No: spine out, always)
   return {w: t, h, d, kg: weightOf(e ? e.kind : "single", h, d, t)};
 }

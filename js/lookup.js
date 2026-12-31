@@ -40,7 +40,7 @@ const english = x => /^978[01]|^9798/.test(x);
 
 // ---------- names, made comparable ----------
 export const plain = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/×/g, "x").replace(/&/g, " and ").replace(/(\d)\s*[-‐‑‒–—~]\s*#?(?=\d)/g, "$1 to ").replace(/((?:3|2) to in to?|(?:3|2)[- ]in[- ]1)/g, m => m[0] + " in 1 ").replace(/['’`]/g, "")
-  .replace(/[^\p{L}\p{N}#.]+/gu, " ").replace(/\.(?!\d)/g, " ").replace(/(\D)\./g, "$1 ").replace(/\s+/g, " ").trim();
+  .replace(/[^\p{L}\p{N}#.]+/gu, " ").replace(/\.(?!\d)/g, " ").replace(/(\D)\./g, "$1 ").replace(/\s+/g, " ").replace(/([\u3040-\u9fff]) (?=[\u3040-\u9fff])/g, "$1").trim();
 
 // ---------- which edition a book is ----------
 // [key, how it's named, what kind, what it says on the book]
@@ -401,7 +401,7 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     const pages = vols.map(v => v.pages).filter(x => x > 40).sort((a, b) => a - b), mid = pages.length ? pages[pages.length >> 1] : null;
     const size = sizeFor(kind, pub, key);
     const fma = key === "kanzen" && names.includes("fullmetal alchemist");
-    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, mid, key), price: listPriceFor(kind, pub, key),
+    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, kind === "single" && mid > 300 ? null : mid, key), price: listPriceFor(kind, pub, key),
       vols: vols.map(v => { const o = {n: v.n}; if (v.isbn) o.isbn = v.isbn; if (v.img) o.img = v.img; if (v.date) o.date = v.date; else if (v.year) o.date = String(v.year); if (v.pages > 40) o.pages = v.pages; if (v.from) { o.from = v.from; o.to = v.to; } if (v.sub) o.sub = v.sub; if (v.pub && v.pub !== pub) o.pub = v.pub; return o; }),
       digital: !vols.some(v => /[ow]/.test(v.src))});
   }
