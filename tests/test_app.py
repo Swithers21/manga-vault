@@ -390,10 +390,10 @@ class App(unittest.TestCase):
             p.wait_for_timeout(500)
             loads = []
             p.on("load", lambda _: loads.append(1))
-            write("sw.js", "mgv-app-1", "mgv-app-2")
             write("js/screens/settings.js", "<h1>Settings</h1>", "<h1>Newer settings</h1>")
             if before == "doesn't":
                 shutil.copy(os.path.join(ROOT, "js/main.js"), os.path.join(root, "js/main.js"))
+            write("sw.js", "mgv-app-1", "mgv-app-2")   # (last: the browser may look for a new version at any moment, and the website changes all at once)
             if before == "knows how":
                 p.evaluate("document.body.insertAdjacentHTML('beforeend', '<i class=sheet></i>')")   # (something's open)
                 p.click("text=Look for an update")
@@ -404,7 +404,12 @@ class App(unittest.TestCase):
             else:
                 p.evaluate("history.replaceState(history.state, '', '#/settings/')")   # (moved about since it was opened)
                 p.evaluate("navigator.serviceWorker.getRegistration().then(r => { r.update(); })")
-            p.wait_for_selector("h1:text-is('Newer settings')", timeout=20000)
+            try:
+                p.wait_for_selector("h1:text-is('Newer settings')", timeout=20000)
+            except Exception:
+                state = p.evaluate("""async () => { const r = await navigator.serviceWorker.getRegistration(), out = {h1: document.querySelector('h1')?.textContent, url: location.href, caches: {}, workers: [r?.installing?.state, r?.waiting?.state, r?.active?.state]};
+                    for (const k of await caches.keys()) { const c = await caches.open(k), hit = await c.match('js/screens/settings.js'); out.caches[k] = [(await c.keys()).length, hit ? (await hit.text()).includes('Newer settings') : null]; } return out; }""")
+                self.fail("the new version didn't show (%s): %s, loads %d" % (before, state, len(loads)))
             p.wait_for_selector(".toast:has-text('newest version')")
             self.assertNotIn("?", p.url)
             p.wait_for_timeout(2500)   # (once, not over and over)
