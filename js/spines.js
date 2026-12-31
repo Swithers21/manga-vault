@@ -2,7 +2,7 @@
 // the volume's own cover art and colors, its title and number, laid out the way its publisher does it, at its real size.
 import {html, useMemo} from "./ui.js";
 import {db, put, nudge} from "./store.js";
-import {picture, isbnPicture} from "./lookup.js";
+import {picture, isbnPicture, amazonPicture} from "./lookup.js";
 import {whole, seriesOf} from "./books.js";
 import {spinePic, coverPic} from "./photos.js";
 import {sizeOf, thickOf, likeYours} from "./shelves.js";
@@ -96,7 +96,7 @@ export function specOf(id) {
   specs.set(id, o);
   return o;
 }
-export const artOf = o => (coverPic(o.id)) || (o.vol && (picture(o.vol.img, 160) || isbnPicture(o.vol.isbn, o.e.pub))) || null;
+export const artOf = o => (coverPic(o.id)) || (o.vol && (isbnPicture(o.vol.isbn, o.e.pub) || amazonPicture(o.vol.isbn) || picture(o.vol.img, 160))) || null;
 
 const css = u => "url(\"" + String(u).replace(/["\\\n]/g, "") + "\")";
 // One spine. far: seen from across the room, so only its colors; else its art and lettering

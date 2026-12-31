@@ -108,9 +108,10 @@ export const Stepper = ({value, onChange, min = 0, label}) => html`<span class="
 export function Cover({s, ed, v, w = 160, bid, ghost, children}) {
   const list = [];
   if (bid && coverPic(bid)) list.push(coverPic(bid));
-  // (the English book's own cover first: the list's picture, then the publisher's or Open Library's by its ISBN. The
+  // (the English book's own cover first: the publisher's or Amazon's by its ISBN, which are of that very book, then the
+  // lists' pictures, which volunteers put up and sometimes get wrong. The
   // series' own art, usually the Japanese, only when there is none)
-  const english = x => x ? [picture(x.img, w), x.isbn && isbnPicture(x.isbn, ed && ed.pub), x.isbn && "https://covers.openlibrary.org/b/isbn/" + x.isbn + (w > 180 ? "-L" : "-M") + ".jpg?default=false", amazonPicture(x.isbn)] : [];
+  const english = x => x ? [x.isbn && isbnPicture(x.isbn, ed && ed.pub), amazonPicture(x.isbn), picture(x.img, w), x.isbn && "https://covers.openlibrary.org/b/isbn/" + x.isbn + (w > 180 ? "-L" : "-M") + ".jpg?default=false"] : [];
   const art = s && s.cover ? (w > 240 ? s.cover : s.thumb || s.cover) : null;
   if (v) list.push(...english(v), art);
   else if (s) { const e = (s.eds || []).find(x => x.vols.length); list.push(...english(e && e.vols.find(x => x.img || x.isbn)), art); }

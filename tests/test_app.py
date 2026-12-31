@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import tempfile
+import time
 import unittest
 from urllib.parse import parse_qs, urlparse
 
@@ -372,6 +373,8 @@ class App(unittest.TestCase):
             self.assertIn(old, text)
             with open(f, "w", encoding="utf-8") as h:
                 h.write(text.replace(old, new))
+            later = time.time() + 5   # (the test server goes by the second: a change within the same one looks like none)
+            os.utime(f, (later, later))
         for before in ("knows how", "doesn't"):
             root = tempfile.mkdtemp()
             self.addCleanup(shutil.rmtree, root, True)
