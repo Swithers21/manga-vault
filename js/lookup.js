@@ -468,6 +468,12 @@ export function picture(img, w) {
   if (img.startsWith("ap:")) { const s = w > 400 ? 900 : w > 180 ? 450 : 240; return "https://is1-ssl.mzstatic.com/image/thumb/" + img.slice(3) + "/" + s + "x" + s + "bb.jpg"; }
   return img;
 }
+// Amazon's picture of a book, by its ten-digit number (there's none for 979 ISBNs; a book it lacks comes as a 1x1 dot)
+export function amazonPicture(isbn) {
+  if (!/^978\d{10}$/.test(isbn || "")) return null;
+  const c = isbn.slice(3, 12), d = (11 - [...c].reduce((t, x, k) => t + (10 - k) * x, 0) % 11) % 11;
+  return "https://images-na.ssl-images-amazon.com/images/P/" + c + (d === 10 ? "X" : d) + ".01._SCLZZZZZZZ_.jpg";
+}
 export const isbnPicture = (isbn, pub) => isbn ? (PRH.has(pub) || PRH.has(publisherOf(isbn)) ? "https://images.penguinrandomhouse.com/cover/" + isbn : null) : null;
 
 // ---------- a list you've written ----------

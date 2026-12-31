@@ -60,3 +60,10 @@ test("editions the catalogs half list are completed from the publishers", async 
   assert.equal(knownEditions("manga", "Vampire Hunter D"), null);
   for (const [k, t] of [["novel", "Vampire Hunter D"], ["manga", "Vinland Saga"]]) for (const e of knownEditions(k, t).add) for (const [, isbn] of e.vols) assert.ok(okIsbn(isbn), isbn);
 });
+
+test("Amazon's picture address uses the ten-digit number", async () => {
+  const {amazonPicture} = await import("../js/lookup.js");
+  assert.match(amazonPicture("9781421584423"), /P\/1421584425\.01\./);
+  assert.match(amazonPicture("9781506739656"), /P\/1506739652\.01\./);
+  assert.equal(amazonPicture("9791234567896"), null);
+});

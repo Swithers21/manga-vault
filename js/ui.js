@@ -2,7 +2,7 @@
 import {h, render, Fragment, Component} from "../vendor/preact.js";
 import {useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect} from "../vendor/hooks.js";
 import htm from "../vendor/htm.js";
-import {picture, isbnPicture} from "./lookup.js";
+import {picture, isbnPicture, amazonPicture} from "./lookup.js";
 import {coverPic} from "./photos.js";
 
 export const html = htm.bind(h);
@@ -110,13 +110,13 @@ export function Cover({s, ed, v, w = 160, bid, ghost, children}) {
   if (bid && coverPic(bid)) list.push(coverPic(bid));
   // (the English book's own cover first: the list's picture, then the publisher's or Open Library's by its ISBN. The
   // series' own art, usually the Japanese, only when there is none)
-  const english = x => x ? [picture(x.img, w), x.isbn && isbnPicture(x.isbn, ed && ed.pub), x.isbn && "https://covers.openlibrary.org/b/isbn/" + x.isbn + (w > 180 ? "-L" : "-M") + ".jpg?default=false"] : [];
+  const english = x => x ? [picture(x.img, w), x.isbn && isbnPicture(x.isbn, ed && ed.pub), x.isbn && "https://covers.openlibrary.org/b/isbn/" + x.isbn + (w > 180 ? "-L" : "-M") + ".jpg?default=false", amazonPicture(x.isbn)] : [];
   const art = s && s.cover ? (w > 240 ? s.cover : s.thumb || s.cover) : null;
   if (v) list.push(...english(v), art);
   else if (s) { const e = (s.eds || []).find(x => x.vols.length); list.push(...english(e && e.vols.find(x => x.img || x.isbn)), art); }
   const src = list.filter(Boolean), key = src.join("|"), [bad, setBad] = useState({key: "", n: 0}), n = bad.key === key ? bad.n : 0;
   return html`<span class=${"cover" + (ghost ? " ghost" : "")} style=${"--c1:" + ((v && v.c && v.c[0]) || (s && s.color) || "#5b6472")}>
-    ${src[n] ? html`<img key=${src[n]} src=${src[n]} alt="" loading="lazy" decoding="async" onError=${() => setBad({key, n: n + 1})} onLoad=${e => { if (e.target.naturalWidth < 20) setBad({key, n: n + 1}); }}/>` : html`<span class="cover-none"><b>${s ? s.title : ""}</b>${v ? html`<i>${v.n}</i>` : null}</span>`}${children}</span>`;
+    ${src[n] ? html`<img key=${src[n]} src=${src[n]} alt="" loading="lazy" decoding="async" onError=${() => setBad({key, n: n + 1})} onLoad=${e => { const i = e.target; if (i.naturalWidth < 20 || (i.naturalWidth === i.naturalHeight && i.src.includes("penguinrandomhouse"))) setBad({key, n: n + 1}); }}/>` : html`<span class="cover-none"><b>${s ? s.title : ""}</b>${v ? html`<i>${v.n}</i>` : null}</span>`}${children}</span>`;
 }
 export const Empty = ({title, children}) => html`<div class="empty"><h2>${title}</h2>${children}</div>`;
 export async function copyText(t, said) { try { await navigator.clipboard.writeText(t); toast(said || "Copied"); } catch (e) { toast("Couldn't copy. Press and hold the text instead."); } }
