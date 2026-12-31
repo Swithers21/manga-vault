@@ -13,7 +13,7 @@ self.addEventListener("fetch", e => {
   if (PICS.test(req.url)) { e.respondWith(cover(req)); return; }
   const url = new URL(req.url), scope = new URL(self.registration.scope).pathname;
   if (url.origin !== location.origin || !url.pathname.startsWith(scope)) return;
-  if (url.pathname.slice(scope.length) === "oauth.html") return;
+  if (["oauth.html", "privacy.html"].includes(url.pathname.slice(scope.length))) return;
   e.respondWith(appFile(req));
 });
 async function appFile(req) {
