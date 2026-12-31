@@ -112,21 +112,28 @@ export function ShelfScreen() {
     if (tall > c.heights[ri] + 0.05) { toast("That shelf is " + c.heights[ri].toFixed(0) + " cm tall and " + (keys.length > 1 ? "these need" : "this needs") + " " + Math.ceil(tall) + ". Move the shelf up or pick a taller one."); return; }
     // (as many as fit here; the rest carry on to the next shelves with room)
     let i = ri, list = (behind ? c.back : c.shelves)[i], put0 = at && list.includes(at) ? list.indexOf(at) + (after ? 1 : 0) : list.length, ci = recs.indexOf(c), left = [...keys], spread = 0;
-    const W = () => innerWidth(recs[ci].size);
-    while (left.length && spread < 40) {
+    const W = () => innerWidth(recs[ci].size), across = db.settings.flow === "across";
+    while (left.length && spread < 80) {
       const line = spread ? recs[ci].shelves[i] : list, fits = [];
       let w = widthOf(line);
       if (recs[ci].heights[i] >= tall) while (left.length && w + sizeOf(left[0]).w <= W() + 0.01) { w += sizeOf(left[0]).w; fits.push(left.shift()); }
-      line.splice(spread ? line.length : put0, 0, ...fits);
+      // (carried across, they start at the left of the next bookcase, beside where they left off)
+      line.splice(spread ? across ? 0 : line.length : put0, 0, ...fits);
       if (!spread && !fits.length) { toast("No room on that shelf. It has " + Math.max(0, W() - widthOf(line)).toFixed(0) + " cm left."); return; }
-      if (++i >= recs[ci].heights.length) { i = 0; ci++; }
-      if (ci >= recs.length) break;
+      if (across) {
+        // (the same shelf of the next bookcase; after the last one, a shelf lower from the first)
+        do { if (++ci >= recs.length) { ci = 0; i++; } } while (i < Math.max(...recs.map(x => x.heights.length)) && i >= recs[ci].heights.length);
+        if (i >= recs[ci].heights.length) break;
+      } else {
+        if (++i >= recs[ci].heights.length) { i = 0; ci++; }
+        if (ci >= recs.length) break;
+      }
       spread++;
     }
     if (left.length) { toast("Only " + plural(keys.length - left.length, "book") + " would fit from there. Add a shelf or a bookcase first."); return; }
     const undo = put("cases", recs);
     setHeld([]);
-    toast(spread > 1 ? "Moved, carrying on to the next shelf" : "Moved", undo);
+    toast(spread > 1 ? "Moved, carrying on to the next " + (across ? "bookcase" : "shelf") : "Moved", undo);
   };
   const onSpot = (e, c, i) => { if (held.length && !dragged.current) drop(c.id, i, null, false); };
   const dragged = useRef(false), dr = useRef({});
@@ -201,6 +208,7 @@ export function ShelfScreen() {
     ${show !== "all" && !mode ? html`<div class="showing">Showing ${show === "side" ? "side stories" : show === "unread" ? "what you haven't read" : KINDS[show].many.toLowerCase()}<button type="button" onClick=${() => setShow("all")}>Show everything</button></div>` : null}
     ${moving ? html`<div class="mover"><p>${held.length ? html`<b>${plural(held.length, held[0].startsWith("obj:") ? "thing" : "book")} in hand.</b> Tap where ${held.length === 1 ? "it goes" : "they go"}.` : "Tap a book to pick it up, or drag it."}</p>
       <${Seg} small label="Move" options=${[["set", "Whole set"], ["one", "One book"]]} value=${each} onPick=${k => { setEach(k); setHeld([]); }}/>
+      <div class="flow"><span>When a shelf fills, carry on</span><${Seg} small label="When a shelf fills, carry on" options=${[["down", "Down a shelf"], ["across", "To the next bookcase"]]} value=${db.settings.flow || "down"} onPick=${k => setSetting("flow", k)}/></div>
       <button type="button" class="btn" onClick=${() => setTray(true)}>Add a thing</button><button type="button" class="btn" onClick=${() => setCaseSheet(all.cases[0].id)}>Bookcases</button>
       ${held.length && held[0].startsWith("obj:") ? html`<button type="button" class="btn danger" onClick=${() => { const undo = put("cases", records().map(c => Object.assign({}, c, {shelves: c.shelves.map(s => s.filter(k => !held.includes(k)))}))); setHeld([]); toast("Put away", undo); }}>Put away</button>` : null}
       ${all.pile.length ? html`<button type="button" class="btn" onClick=${putAway}>${plural(all.pile.length, "book")} not on a shelf: put away</button>` : null}

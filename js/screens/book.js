@@ -4,6 +4,7 @@ import {db, useDb, put} from "../store.js";
 import {whole, volName, CONDS, PRINTS, setBook, dropBook, worthOf, booksOf, fullName, bookId, owned} from "../books.js";
 import {KINDS} from "../formats.js";
 import {go} from "../nav.js";
+import {sizeOf} from "../shelves.js";
 import {spinePic, coverPic, removePictures} from "../photos.js";
 import {volumeQuery, soldLink, linkTo, myShops, SHOPS} from "../shops.js";
 import {Cutter} from "./cutter.js";
@@ -17,6 +18,8 @@ export function BookSheet({id, onClose, onOpen}) {
   if (!s || !e) return null;
   const [w, from] = worthOf(b), set = booksOf(s.id).filter(x => x.ed === b.ed).sort((x, y) => x.n - y.n), at = set.findIndex(x => x.id === id), prev = set[at - 1], next = set[at + 1];
   const change = more => setBook(b, more);
+  const inches = cm => String(Math.round(cm / 2.54 * 100) / 100);
+  const measure = (k, v) => { const size = Object.assign({}, b.size); if (v > 0 && v < 20) size[k] = Math.round(v * 2.54 * 100) / 100; else delete size[k]; change({size: Object.keys(size).length ? size : null}); };
   if (cut) return html`<${Cutter} s=${s} e=${e} start=${[b.n]} onClose=${() => setCut(false)}/>`;
   return html`<${Sheet} title=${volName(e, v || b)} onClose=${onClose} side foot=${html`
       <button type="button" class="btn" disabled=${!prev} onClick=${() => onOpen(prev.id)} aria-label="Previous volume"><${Icon} name="back"/></button>
@@ -34,6 +37,8 @@ export function BookSheet({id, onClose, onOpen}) {
     <div class="two"><label class="field"><span>Paid, each</span><input inputmode="decimal" placeholder="$0.00" value=${b.paid ?? ""} onChange=${ev => change({paid: num(ev.target.value)})}/></label>
       <label class="field"><span>Your value, each</span><input inputmode="decimal" placeholder=${from === "yours" ? "" : money(w)} value=${b.val ?? ""} onChange=${ev => change({val: num(ev.target.value)})}/></label></div>
     <label class="field"><span>Note</span><input value=${b.note || ""} placeholder="Signed, gift, lent to…" onChange=${ev => change({note: ev.target.value.trim()})}/></label>
+    <div class="field"><span>Size of this book, in inches</span><div class="three">${[["h", "Height"], ["d", "Depth"], ["t", "Thickness"]].map(([k, t]) => html`<label class="field"><span>${t}</span><input inputmode="decimal" key=${id + k} value=${(b.size || {})[k] ? inches(b.size[k]) : ""} placeholder=${inches(sizeOf(id)[k === "t" ? "w" : k])} onChange=${ev => measure(k, num(ev.target.value))}/></label>`)}</div>
+      <p class="soft">The grey numbers are estimates. Measure your copy and type it in to have the shelf match.</p></div>
     <div class="acts"><button type="button" class="btn" onClick=${() => setCut(true)}><${Icon} name="camera"/>${spinePic(id) ? "Change its spine picture" : "Add its real spine"}</button>
       ${spinePic(id) ? html`<button type="button" class="btn" onClick=${() => { removePictures(["sp:" + id]); toast("Back to the drawn spine"); }}>Use the drawn spine</button>` : null}
       <a class="btn" target="_blank" rel="noopener" href=${soldLink(volumeQuery(s, e, v || b))}><${Icon} name="link"/>What it sold for on eBay</a>

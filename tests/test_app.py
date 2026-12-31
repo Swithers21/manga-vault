@@ -452,6 +452,25 @@ class App(unittest.TestCase):
         p.wait_for_function("window.mgv && mgv.store.db.loaded && (mgv.store.db.series.find(s => s.id === 'ov') || {eds: [{vols: [{}]}]}).eds[0].vols[0].isbn === '9780316272278'", timeout=20000)
         self.assertNotEqual(p.evaluate("mgv.store.db.series.find(s => s.id === 'ov').eds[0].vols[0].img"), "ap:wrong.jpg")
 
+    def test_carry_on_across_bookcases_and_measured_books(self):
+        p = self.open(PHONE, "#/shelf")
+        p.wait_for_function("window.mgv && mgv.store.db.loaded && mgv.store.db.books.length", timeout=20000)
+        p.wait_for_timeout(1500)
+        first = p.evaluate("mgv.store.db.books[0].id")
+        p.evaluate("mgv.store.put('books', Object.assign({}, mgv.store.db.books[0], {size: {t: 5, h: 20}})), 1")
+        self.assertEqual(p.evaluate("(z => [z.w, z.h])(mgv.shelves.sizeOf('%s'))" % first), [5, 20])
+        # two empty bookcases but for one long run of books: what doesn't fit goes to the same shelf of the second
+        p.evaluate("""(() => { const s = mgv.store; s.remove('cases', s.db.cases.map(c => c.id));
+          const all = s.db.books.map(b => b.id), h = [30, 30, 30], empty = () => [[], [], []];
+          s.put('cases', [0, 1].map(i => ({id: 'k' + i, name: '', order: i, size: '40x106', finish: '', doors: false, deep: 1, heights: h, shelves: empty(), back: empty()})));
+          s.setSetting('arrange', {mode: 'own', by: 'title'}); })(), 1""")
+        p.wait_for_timeout(500)
+        p.click("[aria-label='Arrange the shelves']")
+        p.click("text=Move books, shelves and bookcases")
+        self.assertTrue(p.is_visible("text=To the next bookcase"))
+        p.click("text=To the next bookcase")
+        self.assertEqual(p.evaluate("mgv.store.db.settings.flow"), "across")
+
     def test_broken_screen_says_so(self):
         p = self.open(PHONE, "#/shop")
         p.evaluate("mgv.store.db.wants = [{id: 'x', sid: null}]; Object.defineProperty(mgv.store.db, 'wants', {get() { throw new Error('made up'); }, configurable: true})")
