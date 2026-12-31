@@ -39,7 +39,7 @@ export {isbn13};
 const english = x => /^978[01]|^9798/.test(x);
 
 // ---------- names, made comparable ----------
-export const plain = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/×/g, "x").replace(/&/g, " and ").replace(/(\d)\s*[-‐‑‒–—~]\s*#?(\d)/g, "$1 to $2").replace(/((?:3|2) to in to?|(?:3|2)[- ]in[- ]1)/g, m => m[0] + " in 1 ").replace(/['’`]/g, "")
+export const plain = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/×/g, "x").replace(/&/g, " and ").replace(/(\d)\s*[-‐‑‒–—~]\s*#?(?=\d)/g, "$1 to ").replace(/((?:3|2) to in to?|(?:3|2)[- ]in[- ]1)/g, m => m[0] + " in 1 ").replace(/['’`]/g, "")
   .replace(/[^\p{L}\p{N}#.]+/gu, " ").replace(/\.(?!\d)/g, " ").replace(/(\D)\./g, "$1 ").replace(/\s+/g, " ").trim();
 
 // ---------- which edition a book is ----------
@@ -89,7 +89,7 @@ export function readTitle(raw, names) {
   // (a second edition word: "Omnibus 3-in-1", "Deluxe Hardcover Edition")
   if (ed) for (const e of EDITIONS) rest = rest.replace(e[3], " @ ");
   // which single volumes are inside: "(Vol. 7-9)", "Includes vols. 1, 2 & 3"
-  const inside = /(?:includes?|contains?|collects?|vols?|volumes?)\s*(?:vols?|volumes?)?\s*#?(\d+)\s*(?:to|through|and)?\s+(?:\d+\s+(?:and\s+)?)?(\d+)\b/.exec(rest) || /(?:^|\s)#?(\d+) to (\d+)(?=\s|$)/.exec(rest);
+  const inside = /(?:includes?|contains?|collects?|vols?|volumes?)\s*(?:vols?|volumes?)?\s*#?(\d+)\s*(?:to|through|and)?\s+(?:\d+\s+(?:and\s+)?)?(\d+)\b/.exec(rest) || /(?:^|\s)#?(\d+) to (?:\d+ to )?(\d+)(?=\s|$)(?! to)/.exec(rest);
   let body = rest;
   if (inside && +inside[2] > +inside[1] && (ed || +inside[2] - +inside[1] <= 3)) { from = +inside[1]; to = +inside[2]; body = rest.slice(0, inside.index) + " " + rest.slice(inside.index + inside[0].length); if (!ed) ed = "omnibus"; }
   // the volume number: "vol 12", or a number straight after the name
@@ -99,12 +99,11 @@ export function readTitle(raw, names) {
   const filler = /@|\b(?:light novels?|novels?|manga|the|a|an|edition|hardcover|paperback|edition|collection|complete|graphic|series|comic|of|by|in|english|version|first|print|viz|kodansha|yen|press|on|vol|volume|book|part)\b|#/g;
   const left = before.replace(filler, " ").replace(/\s+/g, " ").trim();
   // ("East Blue 1-2-3, Vol. 1 (Omnibus Edition)": a part of the story, not another series)
-  const arc = left && ["omnibus", "3in1", "2in1"].includes(ed) && /(\d+) (?:to )?(?:\d+ (?:to )?)?(\d+)$/.exec(left);
-  if (arc) { from = from || +arc[1]; to = to || +arc[2]; }
+  const arc = left && from && ["omnibus", "3in1", "2in1"].includes(ed);
   // (words between the series' name and the number make it another series: "Naruto Shippuden 3", "SAO Progressive 2")
-  else if (left && ed !== "box") return {other: "spin", name: left};
+  if (left && !arc && ed !== "box") return {other: "spin", name: left};
   // ("Naruto #1-3": the 3-in-1s, by the volumes inside)
-  if (n == null && from && to > from && ed !== "box") { const k = to - from + 1; n = Math.ceil(to / k); if (ed === "omnibus" && k === 3) ed = "3in1"; }
+  if (n == null && from && to > from && ed !== "box") { const k = to - from + 1; if ((from - 1) % k) return null; n = Math.ceil(to / k); if (ed === "omnibus" && k === 3) ed = "3in1"; }
   return {n, ed, novel, manga, from, to, extra: after.replace(/@/g, " ").replace(/\s+/g, " ").trim()};
 }
 
