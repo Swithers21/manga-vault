@@ -6,6 +6,7 @@ import {SHOPS, myShops, setShops} from "../shops.js";
 import {pcKey, setPcKey, usePrices} from "../prices.js";
 import {saveBackup, takeFile} from "../backup.js";
 import {back} from "../nav.js";
+import {madeWhen, lookNow} from "../update.js";
 
 export function SettingsScreen() {
   useDb(); usePrices();
@@ -16,5 +17,6 @@ export function SettingsScreen() {
     <section><h2>Shops</h2><p class="soft">The ones you pick show up wherever there's something to buy, in this order.</p><div class="chips">${[...mine, ...Object.keys(SHOPS).filter(k => !mine.includes(k))].map(k => html`<button type="button" aria-pressed=${mine.includes(k)} onClick=${() => setShops(mine.includes(k) ? mine.filter(x => x !== k) : [...mine, k])}>${SHOPS[k][0]}</button>`)}</div></section>
     <section><h2>PriceCharting</h2><p class="soft">With a key from a PriceCharting subscription, the Value screen can use what copies really sell for. The key stays on this device.</p><label class="field"><span>Your key</span><span class="join"><input type="password" autocomplete="off" value=${key} onInput=${e => setKey(e.target.value)}/><button type="button" class="btn" onClick=${() => { setPcKey(key); toast(key.trim() ? "Key saved on this device" : "Key removed"); }}>Save</button></span></label></section>
     <section><h2>Backup</h2><p class="soft">Everything but your pictures, in one file.</p><div class="acts"><button type="button" class="btn" onClick=${saveBackup}>Save a backup</button><label class="btn">Bring one back<input type="file" class="hide" accept=".json,application/json" onChange=${async e => { const f = e.target.files[0]; e.target.value = ""; if (f) try { toast(await takeFile(f)); } catch (x) { toast(x.message); } }}/></label></div></section>
+    <section><h2>Updates</h2><p class="soft">New versions come by themselves. This one was made ${madeWhen()}.</p><div class="acts"><button type="button" class="btn" onClick=${async () => toast(await lookNow())}>Look for an update</button></div></section>
     <section><h2>About</h2><p class="soft">Series information from AniList. Books and covers from Open Library, Wikipedia, Apple Books and the publishers. Not connected with any of them, or with IKEA. BILLY's measurements are IKEA's own.</p><p class="soft">The rooms are made for this app. A few things in them are by others, resized: the leather couch and the small plant (DGG, Fran Calvente and Rico Cilliers), the velvet couch and the pouf (Wayfair) and the map of Earth (Solar System Scope), all <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p><p><a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p></section></div>`;
 }

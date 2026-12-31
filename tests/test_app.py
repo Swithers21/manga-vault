@@ -6,13 +6,15 @@ import base64
 import io
 import json
 import re
+import shutil
+import tempfile
 import unittest
 from urllib.parse import parse_qs, urlparse
 
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
-from helpers import LIST, launch, site, stand_in
+from helpers import LIST, ROOT, launch, site, stand_in
 
 PHONE, DUO, OPEN, PC = (393, 852), (461, 957), (957, 922), (1440, 900)
 
@@ -351,6 +353,63 @@ class App(unittest.TestCase):
         p.reload()
         p.wait_for_function("window.mgv && mgv.store.db.loaded", timeout=20000)
         p.wait_for_selector(".case")
+
+    def test_new_version_comes_by_itself(self):
+        """A new version replaces the one on screen without closing the app: when nothing's open, and on a copy from before it could do that too."""
+        def write(path, old, new):
+            f = os.path.join(root, path)
+            with open(f, encoding="utf-8") as h:
+                text = h.read()
+            self.assertIn(old, text)
+            with open(f, "w", encoding="utf-8") as h:
+                h.write(text.replace(old, new))
+        for before in ("knows how", "doesn't"):
+            root = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, root, True)
+            for x in ("index.html", "app.css", "manifest.webmanifest", "sw.js", "js", "vendor", "fonts", "icons", "rooms", "things"):
+                (shutil.copytree if os.path.isdir(os.path.join(ROOT, x)) else shutil.copy)(os.path.join(ROOT, x), os.path.join(root, x))
+            if before == "doesn't":
+                write("js/main.js", "startUpdates();", "")
+            url, stop = site(root)
+            self.addCleanup(stop)
+            c = self.browser.new_context(viewport={"width": 461, "height": 678}, has_touch=True)
+            self.addCleanup(c.close)
+            p = c.new_page()
+            p.goto(url + "#/settings")
+            p.wait_for_function("navigator.serviceWorker.controller", timeout=20000)
+            p.wait_for_selector("h1:text-is('Settings')")
+            p.wait_for_timeout(500)
+            loads = []
+            p.on("load", lambda _: loads.append(1))
+            write("sw.js", "mgv-app-1", "mgv-app-2")
+            write("js/screens/settings.js", "<h1>Settings</h1>", "<h1>Newer settings</h1>")
+            if before == "doesn't":
+                shutil.copy(os.path.join(ROOT, "js/main.js"), os.path.join(root, "js/main.js"))
+            if before == "knows how":
+                p.evaluate("document.body.insertAdjacentHTML('beforeend', '<i class=sheet></i>')")   # (something's open)
+                p.click("text=Look for an update")
+                p.wait_for_function("caches.has('mgv-app-1').then(x => !x)", timeout=20000)
+                p.wait_for_timeout(3500)
+                self.assertEqual(p.locator("h1").inner_text(), "Settings")
+                p.evaluate("document.querySelector('i.sheet').remove()")
+            else:
+                p.evaluate("history.replaceState(history.state, '', '#/settings/')")   # (moved about since it was opened)
+                p.evaluate("navigator.serviceWorker.getRegistration().then(r => { r.update(); })")
+            p.wait_for_selector("h1:text-is('Newer settings')", timeout=20000)
+            p.wait_for_selector(".toast:has-text('newest version')")
+            self.assertNotIn("?", p.url)
+            p.wait_for_timeout(2500)   # (once, not over and over)
+            self.assertEqual(len(loads), 1)
+
+    def test_broken_screen_says_so(self):
+        p = self.open(PHONE, "#/shop")
+        p.evaluate("mgv.store.db.wants = [{id: 'x', sid: null}]; Object.defineProperty(mgv.store.db, 'wants', {get() { throw new Error('made up'); }, configurable: true})")
+        p.click(".shop-tabs a:has-text('Wish list')")
+        p.wait_for_selector("text=This screen didn't open")
+        p.click("text=Go to your shelves")
+        p.wait_for_selector(".case")
+        p.click(".tabs a[href='#/shop']")
+        p.wait_for_selector(".set-card")
 
 
 if __name__ == "__main__":

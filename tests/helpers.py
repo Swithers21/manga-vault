@@ -119,8 +119,9 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2"}
     def log_message(self, *a):
         pass
-def site():
-    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+def site(root=ROOT):
+    http.server.ThreadingHTTPServer.request_queue_size = 128
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=root))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return "http://127.0.0.1:%d/" % s.server_port, lambda: (s.shutdown(), s.server_close())
 def launch(pw):

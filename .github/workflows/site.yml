@@ -34,6 +34,8 @@ jobs:
           mkdir site
           cp -r index.html oauth.html privacy.html app.css manifest.webmanifest sw.js js vendor fonts icons rooms things site/
           sed -i "s/mgv-app-1/mgv-app-${GITHUB_SHA::10}/" site/sw.js   # (so every phone takes the new version)
+          sed -i "s/export const MADE = \"\"/export const MADE = \"$(git log -1 --format=%cI)\"/" site/js/update.js
+          grep -q "MADE = \"20" site/js/update.js
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

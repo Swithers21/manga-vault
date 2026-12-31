@@ -1,10 +1,11 @@
 // Manga Vault: the frame. Five tabs (your shelves, your series, the shop, what it's worth, what to read) and the screens
 // they open, by the address after # (so the phone's back gesture works): #/shelf, #/series/a30013, #/add/list, #/shop/find.
-import {html, render, useState, useEffect, Icon, Toasts} from "./ui.js";
+import {html, render, Component, useState, useEffect, Icon, Toasts} from "./ui.js";
 import {load, useDb, db} from "./store.js";
 import {pageTo, keepPageStill, trackSpots, arrived, takeSpot, returnTo} from "./scroll.js";
 import {dress} from "./rooms.js";
 import {startSync} from "./sync.js";
+import {startUpdates} from "./update.js";
 import {startPhotos} from "./photos.js";
 import {startWall} from "./wallpaper.js";
 import {colorBooks} from "./spines.js";
@@ -39,6 +40,13 @@ function Screen({r}) {
     default: return html`<${ShelfScreen}/>`;
   }
 }
+// (a screen that can't be drawn says so, instead of leaving the one before it there as if nothing happened)
+class Catch extends Component {
+  componentDidCatch(e) { console.error(e); this.setState({e, at: this.props.at}); }
+  render({children, at}, {e, at: on}) {
+    return e && on === at ? html`<div class="page"><section><h2>This screen didn't open</h2><p>Your collection is safe. Try again, and if it keeps happening, send a picture of this message.</p><p class="soft">${String(e.message || e)}</p><div class="acts"><button type="button" class="btn main" onClick=${() => location.reload()}>Try again</button><a class="btn" href="#/shelf">Go to your shelves</a></div></section></div>` : children;
+  }
+}
 function App() {
   const r = useRoute(), store = useDb(), tab = TAB_OF[r.page] ?? r.page;
   useEffect(() => { dress(); }, [store.settings.room, store.settings.ownRoom, store.loaded]);
@@ -46,7 +54,7 @@ function App() {
   const shelf = !["series", "add", "shop", "value", "pick", "rooms", "settings"].includes(r.page);
   return html`<div class=${"frame" + (shelf ? " on-shelf" : "")}>
     <nav class="tabs" aria-label="Sections"><b class="brand">Manga Vault</b>${TABS.map(([k, t]) => html`<a href=${"#/" + k} aria-current=${tab === k ? "page" : null}><${Icon} name=${k}/>${t}</a>`)}<a class="gear" href="#/settings" aria-current=${r.page === "settings" ? "page" : null}><${Icon} name="gear"/>Settings</a></nav>
-    <main class="shell" id="main"><${Screen} r=${r}/></main></div>`;
+    <main class="shell" id="main"><${Catch} at=${r.page + "/" + (r.a || "")}><${Screen} r=${r}/></${Catch}></main></div>`;
 }
 // (series not looked at for a week: their lists checked again, a couple each time the app's opened, once it's quiet)
 async function freshen() {
@@ -70,6 +78,7 @@ import * as scan from "./scan.js";
 import * as cutter from "./screens/cutter.js";
 window.mgv = {store, books, shelves, spines, lookup, photos, rooms, sync, backup, prices, scan, cutter};
 keepPageStill();
+startUpdates();
 trackSpots();
 dress();
 render(html`<${App}/>`, document.getElementById("app"));
