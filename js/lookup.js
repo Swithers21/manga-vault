@@ -161,9 +161,13 @@ export async function browse({sort, genre, kind, page, status} = {}) {
 }
 const REL = {SIDE_STORY: "Side story", SPIN_OFF: "Spin-off", SEQUEL: "Sequel", PREQUEL: "Prequel", PARENT: "Main story", ALTERNATIVE: "Another version", SOURCE: "The original", ADAPTATION: "Adaptation", COMPILATION: "Collection", CONTAINS: "Includes", SUMMARY: "Summary"};
 // one series, with the people who made it and its side stories, spin-offs and novels
-export async function seriesInfo(al) {
-  const d = await ani("query($id:Int){Media(id:$id){" + MEDIA + " description(asHtml:false) staff(sort:RELEVANCE,perPage:6){edges{role node{name{full}}}} relations{edges{relationType(version:2) node{id type format status title{romaji english} isAdult coverImage{large color}}}}}}", {id: +al});
-  const m = d.Media, s = shape(m);
+export const seriesInfo = async al => (await seriesInfos([al]))[0] || null;
+export async function seriesInfos(ids) {
+  const d = await ani("query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:MANGA){" + MEDIA + " description(asHtml:false) staff(sort:RELEVANCE,perPage:6){edges{role node{name{full}}}} relations{edges{relationType(version:2) node{id type format status title{romaji english} isAdult coverImage{large color}}}}}}}", {ids: ids.map(Number)});
+  return d.Page.media.map(fullShape);
+}
+function fullShape(m) {
+  const s = shape(m);
   const made = m.staff.edges.filter(e => /story|art|original|author|creator|illustration/i.test(e.role) && !/assist|translat|letter|touch|edit/i.test(e.role));
   made.sort((a, b) => (/story|original|author/i.test(b.role) ? 1 : 0) - (/story|original|author/i.test(a.role) ? 1 : 0));
   s.author = [...new Set((made.length ? made : m.staff.edges.slice(0, 1)).map(e => e.node.name.full))].slice(0, 3).join(", ");
