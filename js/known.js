@@ -20,6 +20,9 @@ const SETS = {"My Hero Academia: School Briefs": [[1, "9781974704866", ""], [2, 
 // listing that isn't a real edition. A volume is [number, ISBN, its own name, date, first and last volume inside]
 const inside = (list, k) => list.map(([n, isbn, date]) => [n, isbn, "", date, (n - 1) * k + 1, n * k]);
 const EDITIONS = {
+  "manga:the girl from the other side siuil a run": {drop: [], add: [{id: "deluxe", name: "Deluxe Edition", kind: "deluxe", pub: "Seven Seas", pages: 532, vols: [[1, "9781638581901", "", "2022-08-02", 1, 3], [2, "9781638583820", "", "2022-10-11", 4, 6], [3, "9781638588092", "", "2023-04-25", 7, 9], [4, "9781685794538", "", "2023-09-26", 10, 11]]}]},
+  "manga:witch hat atelier": {drop: [], add: [{id: "deluxe", name: "Grimoire Edition", kind: "deluxe", pub: "Kodansha", pages: 624, vols: [[1, "9798888777794", "", "2026-05-05", 1, 3], [2, "9798888777800", "", "2026-09-22", 4, 6], [3, "9798888777817", "", "2026-11-24", 7, 9]]}]},
+  "manga:fairy tail": {drop: [], add: [{id: "master", name: "Master's Edition", kind: "deluxe", pub: "Kodansha", pages: 976, vols: [[1, "9781632362216", "", "2015-11-10", 1, 5], [2, "9781632362773", "", "2016-04-26", 6, 10], [3, "9781632362964", "", "2016-12-13", 11, 15], [4, "9781632363374", "", "2017-08-15", 16, 20], [5, "9781632364777", "", "2017-10-31", 21, 25]]}]},
   "manga:soul eater": {drop: [], add: [{id: "deluxe", name: "Perfect Edition", kind: "deluxe", pub: "Square Enix", pages: 300, vols: [[1, "9781646090013", "", "2020-07-28"], [2, "9781646090020", "", "2020-11-03"], [3, "9781646090037", "", "2021-02-16"], [4, "9781646090044", "", "2021-07-13"], [5, "9781646090051", "", "2022-01-18"], [6, "9781646090068", "", "2022-02-22"], [7, "9781646090075", "", "2022-07-12"], [8, "9781646090082", "", "2022-10-18"], [9, "9781646090099", "", "2022-11-29"], [10, "9781646090105", "", "2023-03-28"], [11, "9781646090112", "", "2023-07-25"], [12, "9781646090129", "", "2023-10-24"], [13, "9781646090136", "", "2024-01-23"], [14, "9781646090143", "", "2024-04-23"], [15, "9781646090150", "", "2024-06-25"], [16, "9781646090525", "", "2024-09-24"], [17, "9781646090532", "", "2025-02-04"]]}]},
   "novel:vampire hunter d": {drop: [], add: [{id: "omnibus", name: "Omnibus", kind: "omnibus", pub: "Dark Horse", pages: 640, vols: [
     ...inside([[1, "9781506725307", "2021-10-26"], [2, "9781506731872", "2022-09-13"], [3, "9781506731889", "2023-02-28"], [4, "9781506739656", "2023-12-12"],
@@ -31,7 +34,7 @@ const EDITIONS = {
     [5, "9781646519828", "2024-11-05"], [6, "9781646519835", "2025-02-04"], [7, "9781646519842", "2025-05-06"], [8, "9781646519859", "2025-09-02"]], 3)}]}
 };
 export const knownEditions = (kind, title) => EDITIONS[(kind === "novel" ? "novel:" : "manga:") + words(title).join(" ")] || null;
-const words = s => String(s || "").toLowerCase().replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+const words = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 const series = ([title, author]) => ({al: null, title, names: [], author, kind: "novel"});
 const same = t => words(t).join(" ");
 

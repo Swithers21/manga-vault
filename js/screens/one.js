@@ -3,7 +3,7 @@
 import {html, useState, useEffect, Icon, Cover, Seg, Sheet, Switch, plural, ranges, readRanges, money, moneyBig, fmtDate, toast, copyText, Empty} from "../ui.js";
 import {db, useDb, put, remove, setSetting} from "../store.js";
 import {seriesOf, edState, seriesState, collecting, bookId, owned, booksOf, addVolumes, setSeries, dropBook, mergeBooks, keepInfo, READING, KINDS, volName, volTitle, missingText, isOut, totalOf, volOf} from "../books.js";
-import {findBooks, seriesInfo, picture} from "../lookup.js";
+import {findBooks, seriesInfo, completed, picture} from "../lookup.js";
 import {LAYOUTS, FONTS, lookOf, specOf, Spine} from "../spines.js";
 import {thickOf} from "../shelves.js";
 import {myShops, SHOPS, linkTo, volumeQuery, lotQuery, setQuery, compareLink} from "../shops.js";
@@ -26,6 +26,12 @@ export function OneScreen({id}) {
   useDb();
   const s = seriesOf(id), [ed, setEd] = useState(null), [open, setOpen] = useState(null), [sheet, setSheet] = useState(null), [pick, setPick] = useState(null), [busy, setBusy] = useState(false);
   useEffect(() => { if (s && s.al && Date.now() - (s.looked || 0) > 7 * 864e5 && fresh !== id && navigator.onLine !== false) { fresh = id; refreshSeries(s).catch(() => {}); } }, [id]);
+  useEffect(() => {
+    const now = seriesOf(id), f = now && completed(now);
+    if (!f) return;
+    const eds = mergeBooks(now, f), key = list => list.map(e => e.id + ":" + e.vols.map(v => v.n + "." + v.isbn).join()).join();
+    if (key(eds) !== key(now.eds)) put("series", Object.assign({}, now, {eds}));
+  }, [id]);
   if (!s) return html`<div class="page"><${Empty} title="That series isn't here"><a class="btn" href="#/series">All your series</a></${Empty}></div>`;
   const st = seriesState(s), have = booksOf(id), first = (st.eds.sort((a, b) => b.have.length - a.have.length)[0] || {e: s.eds[0]}).e, e = s.eds.find(x => x.id === ed) || first, x = edState(s, e), own = owned();
   const tap = v => { const k = bookId(id, e.id, v.n); if (own.has(k)) setOpen(k); else if (isOut(v)) { const undo = addVolumes(s, e.id, [v.n]); toast(volName(e, v) + " is on your shelf", undo); } else setSheet({buy: v}); };

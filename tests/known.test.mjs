@@ -67,3 +67,12 @@ test("Amazon's picture address uses the ten-digit number", async () => {
   assert.match(amazonPicture("9781506739656"), /P\/1506739652\.01\./);
   assert.equal(amazonPicture("9791234567896"), null);
 });
+
+test("every hand-checked edition is under its series' name, with good numbers", async () => {
+  const {knownEditions} = await import("../js/known.js");
+  for (const [title, n] of [["The Girl From the Other Side: Siúil, a Rún", 4], ["Witch Hat Atelier", 3], ["Fairy Tail", 5], ["FAIRY TAIL", 5]]) {
+    const [e] = knownEditions("manga", title).add;
+    assert.equal(e.vols.length, n, title);
+    for (const [, isbn] of e.vols) assert.ok(okIsbn(isbn), isbn);
+  }
+});

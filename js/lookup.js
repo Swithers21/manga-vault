@@ -315,6 +315,10 @@ export async function findBooks(s, onStep) {
   if (fix) out.editions = out.editions.filter(e => !fix.drop.includes(e.id) && !fix.add.some(x => x.id === e.id)).concat(fix.add.map(e => madeEdition(e, e.vols)));
   return Object.assign(out, {asked, drop: fix ? fix.drop : []});
 }
+export function completed(s) {
+  const fix = knownEditions(s.kind, s.title);
+  return fix ? {editions: fix.add.map(e => madeEdition(e, e.vols)), drop: fix.drop} : null;
+}
 function madeEdition({id, name, kind, pub, pages}, vols) {
   const z = sizeFor(kind, pub, id);
   return {id, name, kind, pub, h: z.h, d: z.d, t: thicknessFor(kind, pages || null, id), tv: 2, price: listPriceFor(kind, pub, id),
