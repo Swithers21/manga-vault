@@ -226,6 +226,18 @@ class App(unittest.TestCase):
         self.assertAlmostEqual(t[1] / t[2], 95 / 70, delta=0.12)
 
     # ---------- buying, value, picking ----------
+    def test_shop_tabs(self):
+        """Tapping the Shop's tabs changes the screen, not only the address."""
+        for size in (PHONE, (461, 678), (951, 669), PC):
+            p = self.open(size, "#/value")
+            p.click(".tabs a[href='#/shop']")
+            for name, shows in (("Coming soon", ".soon-list, .empty"), ("Wish list", ".empty:has-text('wish list')"), ("Discover", ".find-all input"), ("Finish sets", ".set-card")):
+                p.click(".shop-tabs a:has-text('%s')" % name)
+                p.wait_for_selector(".shop " + shows.replace(", ", ", .shop "), timeout=3000)
+                self.assertEqual(p.locator(".shop-tabs [aria-current]").inner_text().strip(), name)
+            p.go_back()
+            p.wait_for_selector(".total", timeout=3000)   # (one step back leaves the Shop, not a tab)
+
     def test_shop_links(self):
         p = self.open(PHONE, "#/shop")
         p.click(".set-card:has-text('Quiet Kitchen') >> text=/^Shop for/")
