@@ -58,7 +58,7 @@ test("editions the catalogs half list are completed from the publishers", async 
     assert.ok(!vinland.editions.some(e => e.id === "omnibus"));
   } finally { globalThis.fetch = real; }
   assert.equal(knownEditions("manga", "Vampire Hunter D"), null);
-  for (const [k, t] of [["novel", "Vampire Hunter D"], ["manga", "Vinland Saga"]]) for (const e of knownEditions(k, t).add) for (const [, isbn] of e.vols) assert.ok(okIsbn(isbn), isbn);
+  for (const [k, t] of [["novel", "Vampire Hunter D"], ["manga", "Vinland Saga"], ["manga", "Soul Eater"]]) for (const e of knownEditions(k, t).add) for (const [, isbn] of e.vols) assert.ok(okIsbn(isbn), isbn);
 });
 
 test("Amazon's picture address uses the ten-digit number", async () => {
