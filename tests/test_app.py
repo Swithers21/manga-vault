@@ -204,6 +204,15 @@ class App(unittest.TestCase):
         p.set_input_files(".cutter input[type=file]", {"name": "shelf.png", "mimeType": "image/png", "buffer": out.getvalue()})
         p.wait_for_selector(".corner")
         box = p.query_selector(".corners").bounding_box()
+        # taking hold of a corner off center doesn't make it jump; a magnifier shows the spot until you let go
+        mark = p.locator(".corner").first
+        was, b = mark.get_attribute("style"), mark.bounding_box()
+        p.mouse.move(b["x"] + 6, b["y"] + 8)
+        p.mouse.down()
+        self.assertEqual(mark.get_attribute("style"), was)
+        p.wait_for_selector(".loupe")
+        p.mouse.up()
+        p.wait_for_selector(".loupe", state="detached")
         for i, (cx, cy) in enumerate([(200, 60), (x, 60), (x, 840), (200, 840)]):
             b = p.query_selector_all(".corner")[i].bounding_box()
             p.mouse.move(b["x"] + 22, b["y"] + 22)

@@ -1,6 +1,6 @@
 // Real spines from a photo: line up the four corners on a row of books, set the cuts between them, and each volume gets
 // its own spine picture. One spine works too, and so does a picture saved from the web.
-import {html, useState, useEffect, useRef, Icon, Sheet, plural, toast, ranges, readRanges, Seg} from "../ui.js";
+import {html, useState, useEffect, useRef, useLayoutEffect, Icon, Sheet, plural, toast, ranges, readRanges, Seg} from "../ui.js";
 import {savePictures} from "../photos.js";
 import {bookId, booksOf, setSeries, seriesOf} from "../books.js";
 import {put} from "../store.js";
@@ -39,7 +39,19 @@ export function findCuts(px, w, h, shares) {
 export function Cutter({s, e, start, onClose}) {
   const mine = booksOf(s.id).filter(b => b.ed === e.id).map(b => b.n).sort((a, b) => a - b);
   const [pic, setPic] = useState(null), [q, setQ] = useState(null), [text, setText] = useState(ranges(start || mine)), [cuts, setCuts] = useState(null), [flat, setFlat] = useState(null), [thick, setThick] = useState(true), [link, setLink] = useState(""), [err, setErr] = useState("");
-  const box = useRef(null), ns = readRanges(text);
+  const box = useRef(null), ns = readRanges(text), [held, setHeld] = useState(null), loupe = useRef(null);
+  useLayoutEffect(() => {
+    const c = loupe.current;
+    if (!c || !held) return;
+    const x = c.getContext("2d"), size = c.width, zoom = size / 140 * held.k * 3, mid = size / 2, p = q[held.i];
+    const to = z => [mid + (z[0] - p[0]) * pic.w * zoom, mid + (z[1] - p[1]) * pic.h * zoom];
+    x.fillStyle = "#000"; x.fillRect(0, 0, size, size);
+    x.drawImage(pic.c, mid - p[0] * pic.w * zoom, mid - p[1] * pic.h * zoom, pic.w * zoom, pic.h * zoom);
+    for (const [color, width] of [["#000", 4], ["#fff", 2]]) {   // the two edges that meet at this corner
+      x.strokeStyle = color; x.lineWidth = width; x.beginPath();
+      x.moveTo(...to(q[(held.i + 1) % 4])); x.lineTo(mid, mid); x.lineTo(...to(q[(held.i + 3) % 4])); x.stroke();
+    }
+  });
   const open = async blob => {
     setErr("");
     try { const bmp = await createImageBitmap(blob, {imageOrientation: "from-image"}), k = Math.min(1, 2600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const x = c.getContext("2d", {willReadFrequently: true}); x.drawImage(bmp, 0, 0, c.width, c.height); setPic({c, w: c.width, h: c.height, url: c.toDataURL("image/jpeg", 0.85)}); setQ(ns.length === 1 && c.height > c.width * 3 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0.06, 0.12], [0.94, 0.12], [0.94, 0.88], [0.06, 0.88]]); setFlat(null); setCuts(null); }
@@ -47,7 +59,15 @@ export function Cutter({s, e, start, onClose}) {
   };
   const fromLink = async () => { try { const r = await fetch(link); if (!r.ok) throw 0; await open(await r.blob()); } catch (x) { setErr("That site doesn't let its pictures be copied. Save the picture to your device, then choose it here."); } };
   useEffect(() => { const p = ev => { const f = [...(ev.clipboardData ? ev.clipboardData.files : [])].find(x => /^image\//.test(x.type)); if (f) { ev.preventDefault(); open(f); } }; addEventListener("paste", p); return () => removeEventListener("paste", p); });
-  const drag = (i, ev) => { ev.preventDefault(); const r = box.current.getBoundingClientRect(), move = m => { const x = Math.min(1, Math.max(0, (m.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (m.clientY - r.top) / r.height)); setQ(o => o.map((p, j) => j === i ? [x, y] : p)); }, up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); }; addEventListener("pointermove", move); addEventListener("pointerup", up); };
+  // The corner moves as far as the finger does, without jumping to it, and a magnifier shows what's under it.
+  const drag = (i, ev) => {
+    ev.preventDefault();
+    const r = box.current.getBoundingClientRect(), id = ev.pointerId, from = q[i], at = [ev.clientX, ev.clientY];
+    const move = m => { if (m.pointerId !== id) return; const x = Math.min(1, Math.max(0, from[0] + (m.clientX - at[0]) / r.width)), y = Math.min(1, Math.max(0, from[1] + (m.clientY - at[1]) / r.height)); setHeld({i, k: r.width / pic.w}); setQ(o => o.map((p, j) => j === i ? [x, y] : p)); };
+    const up = m => { if (m.pointerId !== id) return; setHeld(null); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
+    setHeld({i, k: r.width / pic.w});
+    addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  };
   const cut = () => {
     const pts = q.map(([x, y]) => [x * pic.w, y * pic.h]), len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), H = 760, tall = (len(pts[0], pts[3]) + len(pts[1], pts[2])) / 2, wide = (len(pts[0], pts[1]) + len(pts[3], pts[2])) / 2, W = Math.max(20, Math.min(5200, Math.round(H * wide / tall)));
     const src = pic.c.getContext("2d", {willReadFrequently: true}).getImageData(0, 0, pic.w, pic.h).data, px = flatten(src, pic.w, pic.h, pts, W, H), c = document.createElement("canvas");
@@ -79,7 +99,7 @@ export function Cutter({s, e, start, onClose}) {
       <div class="acts"><label class="btn main"><${Icon} name="camera"/>Take or choose a photo<input type="file" accept="image/*" class="hide" onChange=${x => x.target.files[0] && open(x.target.files[0])}/></label></div>
       <label class="field"><span>Or a link to a spine picture</span><span class="join"><input type="url" value=${link} placeholder="https://…" onInput=${x => setLink(x.target.value)}/><button type="button" class="btn" disabled=${!/^https:\/\//.test(link)} onClick=${fromLink}>Get it</button></span></label><p class="soft">You can also paste a copied picture here.</p>` : null}
     ${err ? html`<p class="warn" role="alert">${err}</p>` : null}
-    ${pic && !flat ? html`<p>Drag the corners to the corners of the row: just the spines, nothing around them.</p><div class="corners" ref=${box}><img src=${pic.url} alt="Your photo"/><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path d=${"M0 0H1V1H0zM" + q.map(p => p.join(" ")).join("L") + "z"} fill-rule="evenodd" fill="rgba(0,0,0,.5)"/></svg>${q.map((p, i) => html`<button type="button" class="corner" aria-label=${["Top left", "Top right", "Bottom right", "Bottom left"][i] + " corner"} style=${"left:" + p[0] * 100 + "%;top:" + p[1] * 100 + "%"} onPointerDown=${ev => drag(i, ev)} onKeyDown=${ev => { const d = {ArrowLeft: [-0.004, 0], ArrowRight: [0.004, 0], ArrowUp: [0, -0.004], ArrowDown: [0, 0.004]}[ev.key]; if (d) { ev.preventDefault(); setQ(o => o.map((z, j) => j === i ? [z[0] + d[0], z[1] + d[1]] : z)); } }}></button>`)}</div>` : null}
+    ${pic && !flat ? html`<p>Drag each corner mark to a corner of the row: just the spines, nothing around them.</p><div class="corners" ref=${box}><img src=${pic.url} alt="Your photo" onLoad=${ev => ev.target.parentNode.scrollIntoView({block: "nearest"})}/><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path d=${"M0 0H1V1H0zM" + q.map(p => p.join(" ")).join("L") + "z"} fill-rule="evenodd" fill="rgba(0,0,0,.5)"/><path class="edge" d=${"M" + q.map(p => p.join(" ")).join("L") + "z"}/></svg>${held ? html`<canvas class="loupe" ref=${loupe} width="280" height="280" aria-hidden="true" style=${q[held.i][0] < 0.5 ? "right:0" : "left:0"}></canvas>` : null}${q.map((p, i) => html`<button type="button" class="corner" aria-label=${["Top left", "Top right", "Bottom right", "Bottom left"][i] + " corner"} style=${"left:" + p[0] * 100 + "%;top:" + p[1] * 100 + "%"} onPointerDown=${ev => drag(i, ev)} onKeyDown=${ev => { const d = {ArrowLeft: [-0.004, 0], ArrowRight: [0.004, 0], ArrowUp: [0, -0.004], ArrowDown: [0, 0.004]}[ev.key]; if (d) { ev.preventDefault(); setQ(o => o.map((z, j) => j === i ? [z[0] + d[0], z[1] + d[1]] : z)); } }}></button>`)}</div>` : null}
     ${flat ? html`<p>${ns.length > 1 ? "Drag any line that isn't between two books." : "Here it is."}</p><div class="cuts-wrap"><div class="cuts" style=${"aspect-ratio:" + flat.W + "/" + flat.H + ";min-width:" + Math.min(1400, ns.length * 34) + "px"}><img src=${flat.url} alt="The row of spines"/>${cuts.map((x, i) => html`<button type="button" class="cut" aria-label=${"Between " + ns[i] + " and " + ns[i + 1]} style=${"left:" + x * 100 + "%"} onPointerDown=${ev => slide(i, ev)}></button>`)}${ns.map((n, i) => { const a = i ? cuts[i - 1] : 0, b = i < cuts.length ? cuts[i] : 1; return html`<span class="cut-n" style=${"left:" + (a + b) * 50 + "%"}>${n}</span>`; })}</div></div>
       <label class="check"><input type="checkbox" checked=${thick} onChange=${x => setThick(x.target.checked)}/>Set each volume's thickness from the photo too</label>` : null}
     </div></${Sheet}>`;
