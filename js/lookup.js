@@ -222,7 +222,7 @@ export function readDate(s) {
 // Wikipedia's volume lists: [{n, isbn, date, novel, ed, head}]
 export function readWiki(text, names) {
   const out = [];
-  const re = /^(={2,5})\s*(.*?)\s*\1\s*$|\{\{\s*Graphic novel list\s*\n?([\s\S]*?)(?=\n\}\}|\{\{\s*Graphic novel list(?:\/|\s)|$(?![\s\S]))/gmi;
+  const re = /^(={2,5})\s*(.*?)\s*\1\s*$|\{\{\s*Graphic novel list(?!\/)\s*\n?([\s\S]*?)(?=\n\}\}|\{\{\s*Graphic novel list(?:\/|\s)|\n==|$(?![\s\S]))/gmi;
   let m, heads = [];
   while ((m = re.exec(text))) {
     if (m[1]) { const lv = m[1].length; heads = heads.filter(h => h[0] < lv).concat([[lv, plain(m[2].replace(/<[^>]+>|\[\[|\]\]|'''?/g, " "))]]); continue; }

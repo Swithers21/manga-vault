@@ -35,3 +35,10 @@ test("a spin-off doesn't take the volumes of the series it comes from", async ()
     }
   } finally { globalThis.fetch = real; }
 });
+
+test("the heading after a list's footer is read, so manga volumes aren't counted as light novels", async () => {
+  const {readWiki} = await import("../js/lookup.js");
+  const list = (n, date) => "{{Graphic novel list\n| VolumeNumber = " + n + "\n| LicensedRelDate = " + date + "\n}}\n";
+  const page = "==Light novels==\n{{Graphic novel list/header\n| Width = 1\n}}\n" + list(1, "May 1, 2018") + "{{Graphic novel list/footer}}\n==Manga==\n===Main===\n{{Graphic novel list/header\n}}\n" + list(1, "June 1, 2018") + "{{Graphic novel list/footer}}\n";
+  assert.deepEqual(readWiki(page, []).map(v => [v.n, v.novel, v.date]), [[1, true, "2018-05-01"], [1, false, "2018-06-01"]]);
+});
