@@ -442,6 +442,16 @@ class App(unittest.TestCase):
         p.wait_for_selector(".eds button:has-text('Perfect Edition')")
         self.assertIn("1 of 17", p.locator(".eds button:has-text('Perfect Edition')").inner_text())
 
+    def test_wrong_isbns_put_right_at_start(self):
+        p = self.open(PHONE, "#/series")
+        p.wait_for_function("mgv.store.db.loaded && mgv.store.db.series.length", timeout=20000)
+        p.wait_for_timeout(1500)
+        p.evaluate("mgv.store.put('series', {id: 'ov', al: null, title: 'Overlord', kind: 'manga', names: [], genres: [], related: [], added: '2026-01-01', eds: [{id: 'std', name: 'Volumes', kind: 'single', h: 19, d: 12.7, t: 1.7, price: 13, vols: [{n: 1, isbn: '9780316363907', img: 'ap:wrong.jpg', c: ['#000000', '#111111']}]}]}), 1")
+        p.wait_for_timeout(500)
+        p.reload()
+        p.wait_for_function("window.mgv && mgv.store.db.loaded && (mgv.store.db.series.find(s => s.id === 'ov') || {eds: [{vols: [{}]}]}).eds[0].vols[0].isbn === '9780316272278'", timeout=20000)
+        self.assertNotEqual(p.evaluate("mgv.store.db.series.find(s => s.id === 'ov').eds[0].vols[0].img"), "ap:wrong.jpg")
+
     def test_broken_screen_says_so(self):
         p = self.open(PHONE, "#/shop")
         p.evaluate("mgv.store.db.wants = [{id: 'x', sid: null}]; Object.defineProperty(mgv.store.db, 'wants', {get() { throw new Error('made up'); }, configurable: true})")

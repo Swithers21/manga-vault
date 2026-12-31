@@ -35,6 +35,9 @@ const EDITIONS = {
 };
 // ISBNs the lists give the wrong book's: by series, edition and volume
 const ISBNS = {
+  "manga:the rising of the shield hero": {std: {1: "9781935548706", 2: "9781935548898", 3: "9781935548904", 4: "9781935548942", 5: "9781935548546", 6: "9781944937102", 7: "9781944937270"}},
+  "manga:that time i got reincarnated as a slime": {std: {3: "9781632365088", 4: "9781632366382", 6: "9781632366405"}},
+  "manga:overlord": {std: {1: "9780316272278"}},
   "manga:dragon ball": {z: {1: "9781569319307", 2: "9781569319314", 3: "9781569319321", 4: "9781569319338", 5: "9781569319345", 6: "9781569319352", 7: "9781569319369", 8: "9781569319376", 9: "9781569319383", 10: "9781569319390"}},
   "manga:ayashimon": {std: {3: "9781974738731"}},
   "manga:tokyo ghoul re": {std: {1: "9781421594965"}}

@@ -318,7 +318,7 @@ export async function findBooks(s, onStep) {
 }
 function rightIsbns(editions, s) {
   const right = knownIsbns(s.kind, s.title);
-  return right ? editions.map(e => right[e.id] ? Object.assign({}, e, {vols: e.vols.map(v => right[e.id][v.n] && v.isbn !== right[e.id][v.n] ? Object.assign({}, v, {isbn: right[e.id][v.n], c: undefined}) : v)}) : e) : editions;
+  return right ? editions.map(e => right[e.id] ? Object.assign({}, e, {vols: e.vols.map(v => right[e.id][v.n] && v.isbn !== right[e.id][v.n] ? Object.assign({}, v, {isbn: right[e.id][v.n], img: undefined, c: undefined}) : v)}) : e) : editions;
 }
 export function completed(s) {
   const fix = knownEditions(s.kind, s.title), right = knownIsbns(s.kind, s.title);
@@ -479,8 +479,9 @@ export function picture(img, w) {
   return img;
 }
 // Amazon's picture of a book, by its ten-digit number (there's none for 979 ISBNs; a book it lacks comes as a 1x1 dot)
+const BROKEN = ["9781974700561"];   // (Amazon's picture of these stops partway down)
 export function amazonPicture(isbn) {
-  if (!/^978\d{10}$/.test(isbn || "")) return null;
+  if (BROKEN.includes(isbn) || !/^978\d{10}$/.test(isbn || "")) return null;
   const c = isbn.slice(3, 12), d = (11 - [...c].reduce((t, x, k) => t + (10 - k) * x, 0) % 11) % 11;
   return "https://images-na.ssl-images-amazon.com/images/P/" + c + (d === 10 ? "X" : d) + ".01._SCLZZZZZZZ_.jpg";
 }

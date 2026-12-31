@@ -1,7 +1,9 @@
 // Manga Vault: the frame. Five tabs (your shelves, your series, the shop, what it's worth, what to read) and the screens
 // they open, by the address after # (so the phone's back gesture works): #/shelf, #/series/a30013, #/add/list, #/shop/find.
 import {html, render, Component, useState, useEffect, Icon, Toasts} from "./ui.js";
-import {load, useDb, db} from "./store.js";
+import {load, useDb, db, put} from "./store.js";
+import {completed} from "./lookup.js";
+import {mergeBooks} from "./books.js";
 import {pageTo, keepPageStill, trackSpots, arrived, takeSpot, returnTo} from "./scroll.js";
 import {dress} from "./rooms.js";
 import {startSync} from "./sync.js";
@@ -62,7 +64,14 @@ async function freshen() {
   for (const s of [...db.series].filter(x => Date.now() - (x.looked || 0) > 7 * 864e5).sort((a, b) => (a.looked || 0) - (b.looked || 0)).slice(0, 4)) { try { await refreshSeries(s); await new Promise(r => setTimeout(r, 4000)); } catch (e) { return; } }
   colorBooks();
 }
-load().then(() => { startWall(); startPhotos(); setTimeout(colorBooks, 1500); setTimeout(freshen, 15000); return startSync(); });
+// what's been put right since a series was added (ISBNs, editions) reaches it here, without opening it
+function putRight() {
+  const key = list => list.map(e => e.id + ":" + e.vols.map(v => v.n + "." + v.isbn).join()).join(), changed = [];
+  for (const s of db.series) { const f = completed(s); if (!f) continue; const eds = mergeBooks(s, f); if (key(eds) !== key(s.eds)) changed.push(Object.assign({}, s, {eds})); }
+  put("series", changed);
+}
+
+load().then(() => { putRight(); startWall(); startPhotos(); setTimeout(colorBooks, 1500); setTimeout(freshen, 15000); return startSync(); });
 
 import * as store from "./store.js";
 import * as books from "./books.js";
