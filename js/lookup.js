@@ -69,6 +69,12 @@ export const EDITIONS = [
 const EDITION = Object.fromEntries(EDITIONS.map(e => [e[0], e]));
 export const editionName = k => (EDITION[k] || [])[1] || (k === "novel" ? "Light novel" : "Volumes");
 const NOVEL = /\b(?:light novels?|novels?)\b/;
+// Series whose English books are split up under more than one name: [the rest of the name, what to call that part]
+const PARTS = {"yu gi oh": [["duelist", "Yu-Gi-Oh! Duelist"], ["millennium world", "Yu-Gi-Oh! Millennium World"]], "dragon ball": [["z", "Dragon Ball Z"]],
+  "sailor moon": [["pretty guardian", "Pretty Guardian"]]};
+export const partName = (names, part) => { for (const n of names) for (const [k, t] of PARTS[n] || []) if (k === part) return t; return part; };
+const ROMAN = /^(x{0,3})(ix|iv|v?i{0,3})(?=\s|$)/;
+const roman = s => { const v = {i: 1, v: 5, x: 10}; let t = 0; for (let i = 0; i < s.length; i++) t += v[s[i]] < (v[s[i + 1]] || 0) ? -v[s[i]] : v[s[i]]; return t; };
 const JUNK = /\b(?:notebook|journal|coloring|colouring|calendar|poster|sticker|workbook|puzzle|quotes|unofficial|sketchbook|planner|composition|ebook collection|books? collection|collection set|sampler|free preview|chapter \d+ only|trivia|cosplay|postcards?|crossword|for fans|composition)\b/;
 const GUIDE = /\b(?:guide|guidebook|data ?book|fan ?book|art ?book|artbook|art of|the art|illustrations?|character book|color walk|official (?:anime|character)|cookbook|recipes?|encyclopedia)\b/;
 
@@ -77,26 +83,32 @@ const GUIDE = /\b(?:guide|guidebook|data ?book|fan ?book|art ?book|artbook|art o
 export function readTitle(raw, names) {
   let t = plain(raw);
   if (JUNK.test(t)) return null;
-  let rest = null;
-  for (const n of names) if (t === n || t.startsWith(n + " ")) { rest = t.slice(n.length).trim(); break; }
+  let rest = null, part = null;
+  for (const n of names) if (t === n || t.startsWith(n + " ") || /[\u3040-\u9fff]/.test(n) && t.startsWith(n)) {
+    rest = t.slice(n.length).trim();
+    for (const [k] of PARTS[n] || []) if (rest === k || rest.startsWith(k + " ")) { part = k; rest = rest.slice(k.length).trim(); break; }
+    const r = /[\u3040-\u9fff]/.test(n) && ROMAN.exec(rest);
+    if (r && r[0]) rest = roman(r[0]) + rest.slice(r[0].length);
+    break;
+  }
   if (rest == null && t.startsWith("the ")) return readTitle(t.slice(4), names);
   if (rest == null) return null;
   if (GUIDE.test(rest)) return {other: "guide"};
   const novel = NOVEL.test(rest), manga = /\b(?:manga|graphic novel|comic)\b/.test(rest) && !/light novel/.test(rest);
   rest = rest.replace(/\bgraphic novel\b/g, " ");
-  let ed = null, from = null, to = null;
+  let ed = null, from = null, to = null, weak = false;
   for (const e of EDITIONS) if (e[3].test(rest)) { ed = e[0]; rest = rest.replace(e[3], " @ "); break; }
   // (a second edition word: "Omnibus 3-in-1", "Deluxe Hardcover Edition")
   if (ed) for (const e of EDITIONS) rest = rest.replace(e[3], " @ ");
   // which single volumes are inside: "(Vol. 7-9)", "Includes vols. 1, 2 & 3"
   const inside = /(?:includes?|contains?|collects?|vols?|volumes?)\s*(?:vols?|volumes?)?\s*#?(\d+)\s*(?:to|through|and)?\s+(?:\d+\s+(?:and\s+)?)?(\d+)\b/.exec(rest) || /(?:^|\s)#?(\d+) to (?:\d+ to )?(\d+)(?=\s|$)(?! to)/.exec(rest);
   let body = rest;
-  if (inside && +inside[2] > +inside[1] && (ed || +inside[2] - +inside[1] <= 3)) { from = +inside[1]; to = +inside[2]; body = rest.slice(0, inside.index) + " " + rest.slice(inside.index + inside[0].length); if (!ed) ed = "omnibus"; }
+  if (inside && +inside[2] > +inside[1] && (ed || +inside[2] - +inside[1] <= 3)) { from = +inside[1]; to = +inside[2]; body = rest.slice(0, inside.index) + " " + rest.slice(inside.index + inside[0].length); if (!ed) { ed = "omnibus"; weak = true; } }
   // the volume number: "vol 12", or a number straight after the name
   let n = null, before = "", after = "";
   let m = /\b(?:vol|volume|book|v|no|#)\s*#?\s*(\d{1,3}(?:\.\d)?)\b/.exec(body) || /#(\d{1,3}(?:\.\d)?)\b/.exec(body) || /(?:^|@|\bnovel|\bmanga|\bedition|\)|\s)\s*(\d{1,3}(?:\.\d)?)(?=\s|$)/.exec(body);
   if (m) { n = +m[1]; before = body.slice(0, m.index); after = body.slice(m.index + m[0].length); } else before = body;
-  const filler = /@|\b(?:light novels?|novels?|manga|the|a|an|edition|hardcover|paperback|edition|collection|complete|graphic|series|comic|of|by|in|english|version|first|print|viz|kodansha|yen|press|on|vol|volume|book|part)\b|#/g;
+  const filler = /@|\b(?:light novels?|novels?|manga|the|a|an|edition|hardcover|paperback|edition|collection|complete|graphic|series|comic|of|by|in|english|version|first|print|viz|kodansha|yen|press|on|vol|volume|book|part|graphic|tpb|hc)\b|#/g;
   const left = before.replace(filler, " ").replace(/\s+/g, " ").trim();
   // ("East Blue 1-2-3, Vol. 1 (Omnibus Edition)": a part of the story, not another series)
   const arc = left && from && ["omnibus", "3in1", "2in1"].includes(ed);
@@ -104,7 +116,7 @@ export function readTitle(raw, names) {
   if (left && !arc && ed !== "box") return {other: "spin", name: left};
   // ("Naruto #1-3": the 3-in-1s, by the volumes inside)
   if (n == null && from && to > from && ed !== "box") { const k = to - from + 1; if ((from - 1) % k) return null; n = Math.ceil(to / k); if (ed === "omnibus" && k === 3) ed = "3in1"; }
-  return {n, ed, novel, manga, from, to, extra: after.replace(/@/g, " ").replace(/\s+/g, " ").trim()};
+  return {n, ed, part, weak, novel, manga, from, to, extra: after.replace(/@/g, " ").replace(/\s+/g, " ").trim()};
 }
 
 // ---------- asking ----------
@@ -245,20 +257,22 @@ export async function findBooks(s, onStep) {
   const novelSeries = s.kind === "novel";
   const titles = [...new Set([s.title, ...(s.names || [])])].filter(t => t && plain(t).length > 1);
   // (a name with its subtitle left off also counts: "Demon Slayer" for "Demon Slayer: Kimetsu no Yaiba")
-  const short = titles.map(t => t.split(/\s*[:~]\s+|\s+[-–—]\s+/)[0]).filter((t, i) => t !== titles[i] && plain(t).length >= 8);
+  // (not when that's the name of the series this one comes from: "Attack on Titan" for "Attack on Titan: No Regrets")
+  const kin = new Set((s.related || []).map(r => plain(r.title)));
+  const short = titles.map(t => t.split(/\s*[:~]\s+|\s+[-–—]\s+/)[0]).filter((t, i) => t !== titles[i] && plain(t).length >= 6 && !kin.has(plain(t)));
   const names = [...new Set([...titles, ...short, s.native].filter(Boolean).map(plain))].sort((a, b) => b.length - a.length);
   const main = titles[0], say = onStep || (() => {});
   const asked = {};
   const safe = async (k, f) => { try { const r = await f(); asked[k] = r.length; say(k, r.length); return r; } catch (e) { asked[k] = e.message || "failed"; say(k, null); return []; } };
   const [ol, wiki, apple] = await Promise.all([
     safe("ol", async () => {
-      const tidy = t => t.replace(/[^\p{L}\p{N}\s']+/gu, " ").replace(/\b(?:and|or|not|to)\b/gi, " ").replace(/\s+/g, " ").trim();
-      let r = await fromOpenLibrary(tidy(main), s.author);
+      const tidy = t => t.replace(/[’`]/g, "'").replace(/\S+'\S*/g, " ").replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\b(?:and|or|not|to)\b/gi, " ").replace(/\s+/g, " ").trim();
+      let r = await fromOpenLibrary(tidy(short.length && main.startsWith(short[0]) ? short[0] : main) || main, s.author);
       // (nothing much under its full name: its other names)
       for (const t of [...titles.slice(1, 3), ...short.slice(0, 1)]) { if (r.length >= 4) break; r = r.concat(await fromOpenLibrary(tidy(t), s.author)); }
       return r;
     }),
-    safe("wiki", () => fromWikipedia([...new Set([...titles.slice(0, 3), ...short.slice(0, 1)])], names)),
+    safe("wiki", () => fromWikipedia([...new Set([...titles.slice(0, 3), ...short.slice(0, 1)].map(t => t.replace(/[’`]/g, "'")))], names)),
     safe("apple", () => fromApple(main + " " + (plain(String(s.author || "").split(",")[0]).split(" ").pop() || "")))
   ]);
   if (!ol.length && !wiki.length && !apple.length && [asked.ol, asked.wiki, asked.apple].every(x => typeof x === "string")) { const e = new Error("The book lists can't be reached right now."); e.offline = true; throw e; }
@@ -283,7 +297,7 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     if (r.other === "guide") { guides.push(b); continue; }
     if (r.other) { spin.set(r.name, (spin.get(r.name) || 0) + 1); continue; }
     if (!mineIs(r)) continue;
-    const key = r.ed || "std";
+    const key = r.part ? "part:" + r.part + (r.ed ? "+" + r.ed : "") : r.ed || "std";
     let n = r.n;
     if (n == null) { if (key === "box") { n = 1; while (eds.has("box") && eds.get("box").has(n)) n++; } else if (numbered[r.ed || ""]) continue; else n = 1; }
     const v = at(key, n);
@@ -295,6 +309,7 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     if (!v.pages && b.pages) v.pages = b.pages;
     if (!v.date && b.year) v.year = b.year;
     if (r.from) { v.from = r.from; v.to = r.to; }
+    if (r.weak) v.weak = true;
     if (r.extra && r.extra.length > 2 && key === "box") v.sub = r.extra;
     v.src += "o";
   }
@@ -305,26 +320,41 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     if (w.date) v.date = w.date;
     v.src += "w";
   }
-  const print = eds.has("std") ? Math.max(0, ...[...eds.get("std").values()].map(v => v.n)) : 0;
+  const top = {};
+  for (const [k, m] of eds) top[k] = Math.max(0, ...[...m.values()].map(v => v.n));
   const by = plain(String((s && s.author) || "").split(",")[0]).split(" ").filter(x => x.length > 2);
+  A.sort((a, b) => (a[1].n || 0) - (b[1].n || 0));
   for (const [b, r] of A) {
     if (r.other || r.ed && r.ed !== "color" && !eds.has(r.ed) || !mineIs(r)) continue;
     // (the same name by somebody else, or another language's edition)
     if (by.length && !plain(b.by).includes(by[by.length - 1]) || /\b(?:tome|t\d\d|band|tomo|vol \d+ de)\b/.test(plain(b.title))) continue;
-    const key = r.ed || "std", n = r.n == null ? 1 : r.n;
+    const key = r.part ? "part:" + r.part + (r.ed ? "+" + r.ed : "") : r.ed || "std", n = r.n == null ? 1 : r.n;
     if (r.n == null && numbered[""]) continue;
     const have = eds.has(key) && eds.get(key).has(n);
-    // (an ebook of a volume not in print yet, or only ever digital: counted when nothing else lists the series, or it comes right after the last one in print)
-    if (!have && print && n !== print + 1 && n > print + 3) continue;
+    // (an ebook of a volume not listed in print: counted when it carries on from the last one)
+    if (!have && top[key] && n > top[key] + 3) continue;
+    top[key] = Math.max(top[key] || 0, n);
     const v = at(key, n);
     v.img = b.img;
     if (!v.date && b.date) v.date = b.date;
     v.src += "a";
     if (!v.pub) v.pub = publisherOf(b.eisbn);
   }
+  // ("Naruto #1-3" and "Naruto Omnibus 1" are the same books: one edition; and a stray book or two with a range of
+  // volumes in its name isn't an edition)
+  if (eds.has("3in1") && eds.has("omnibus")) {
+    const a = eds.get("3in1"), b = eds.get("omnibus"), into = a.size >= b.size ? "3in1" : "omnibus", from = into === "3in1" ? b : a, spans = [...a.values(), ...b.values()].filter(v => v.from);
+    if (spans.every(v => v.to - v.from === 2)) { for (const [n, v] of from) if (!eds.get(into).has(n)) eds.get(into).set(n, v); eds.delete(into === "3in1" ? "omnibus" : "3in1"); }
+  }
+  for (const [k, m] of [...eds]) {
+    const vs = [...m.values()];
+    if (vs.every(v => v.weak) && vs.length < 3) eds.delete(k);
+    else if (/omnibus|in1/.test(k) && vs.length < 3 && Math.max(...m.keys()) > 4 && vs.every(v => !v.from)) eds.delete(k);
+  }
   // each edition: its publisher, its size, its volumes in order
   const editions = [];
-  for (const [key, m] of eds) {
+  for (const [key0, m] of eds) {
+    const part = /^part:([^+]+)(?:\+(.*))?$/.exec(key0), key = part ? part[2] || "std" : key0, id = part ? key0.replace(/^part:/, "").replace(/\W+/g, "-") : key0;
     const def = EDITION[key], vols = [...m.values()].sort((a, b) => a.n - b.n);
     // (a stray: one odd number far past the rest)
     while (vols.length > 3 && vols[vols.length - 1].n > vols[vols.length - 2].n + 12) vols.pop();
@@ -339,7 +369,8 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     const kind = novelSeries ? (def && def[2] !== "single" ? def[2] : "novel") : def ? def[2] : "single";
     const pages = vols.map(v => v.pages).filter(x => x > 40).sort((a, b) => a - b), mid = pages.length ? pages[pages.length >> 1] : null;
     const size = sizeFor(kind, pub, key);
-    editions.push({id: key, name: key === "std" ? (novelSeries ? "Light novel" : "Volumes") : def[1], kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, mid, key), price: listPriceFor(kind, pub, key),
+    const fma = key === "kanzen" && names.includes("fullmetal alchemist");
+    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, mid, key), price: listPriceFor(kind, pub, key),
       vols: vols.map(v => { const o = {n: v.n}; if (v.isbn) o.isbn = v.isbn; if (v.img) o.img = v.img; if (v.date) o.date = v.date; else if (v.year) o.date = String(v.year); if (v.pages > 40) o.pages = v.pages; if (v.from) { o.from = v.from; o.to = v.to; } if (v.sub) o.sub = v.sub; if (v.pub && v.pub !== pub) o.pub = v.pub; return o; }),
       digital: !vols.some(v => /[ow]/.test(v.src))});
   }
