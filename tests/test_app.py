@@ -94,6 +94,13 @@ class App(unittest.TestCase):
         p.click(".toast button")
         self.assertEqual(p.inner_text(".needs .need-list"), "23–31")
 
+    def test_lists_looked_at_again(self):
+        """new volumes come in; ones that were a slip go; yours, and what you've set, stay"""
+        p = self.open(PC, "#/series")
+        r = p.evaluate("""() => { const B = mgv.books, s = B.seriesOf('a106'), e = s.eds[0], f = {editions: [Object.assign({}, e, {vols: [...e.vols.filter(v => v.n !== 5 && v.n !== 31), {n: 40, date: '2020-01-01'}]})]};
+          const out = B.mergeBooks(Object.assign({}, s, {eds: [Object.assign({}, e, {vols: e.vols.map(v => v.n === 6 ? Object.assign({}, v, {price: 99}) : v)})]}), f)[0].vols; return {five: out.some(v => v.n === 5), last: out.some(v => v.n === 31), more: out.some(v => v.n === 40), price: out.find(v => v.n === 6).price}; }""")
+        self.assertEqual((r["five"], r["last"], r["more"], r["price"]), (True, False, True, 99))
+
     def test_sort_and_filter(self):
         p = self.open(PC, "#/series")
         titles = lambda: p.eval_on_selector_all(".tile-t", "l => l.map(x => x.textContent)")

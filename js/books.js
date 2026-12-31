@@ -84,7 +84,8 @@ export function mergeBooks(s, found) {
   const eds = s.eds.map(e => {
     const f = found.editions.find(x => x.id === e.id);
     if (!f) return e;
-    const m = new Map(e.vols.map(v => [v.n, v]));
+    // (a volume the lists no longer have is let go, unless it's yours: on your shelf, on your wish list, or added by you)
+    const own = owned(), now = new Set(f.vols.map(v => v.n)), m = new Map(e.vols.filter(v => now.has(v.n) || v.own || e.own || own.has(bookId(s.id, e.id, v.n)) || db.wants.some(w => w.id === bookId(s.id, e.id, v.n))).map(v => [v.n, v]));
     for (const v of f.vols) { const o = m.get(v.n); m.set(v.n, o ? Object.assign({}, v, o.own ? o : {}, o.price ? {price: o.price} : {}, e.own ? {skip: o.skip} : {}, o.c ? {c: o.c} : {}, o.img && !v.img ? {img: o.img} : {}) : v); }
     return Object.assign({}, f, {vols: [...m.values()].sort((a, b) => a.n - b.n)}, e.own ? {name: e.name, h: e.h, d: e.d, t: e.t, price: e.price, own: true} : {});
   });
