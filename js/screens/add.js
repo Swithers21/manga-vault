@@ -44,7 +44,7 @@ export async function bringIn(r, info) {
   if (had && had.eds.length) return had;
   const i = info || (r.al ? await seriesInfo(r.al) : {al: null, title: r.title, names: [], native: "", author: r.author || "", kind: r.kind || "manga", genres: [], related: []});
   const f = await findBooks(i);
-  if (!r.al) { const v = (f.editions[0] || {vols: []}).vols.find(x => x.img); i.coverImg = v ? v.img : null; }
+  if (!r.al) { const v = (f.editions[0] || {vols: []}).vols.find(x => x.img); i.coverImg = v ? v.img : null; i.author = i.author || f.author; }
   const eds = f.editions.length ? f.editions : [blankEdition(i.kind)];
   return Object.assign(keepInfo(i), {id, eds, looked: Date.now(), added: new Date().toISOString(), none: !f.editions.length});
 }

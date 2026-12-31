@@ -40,11 +40,12 @@ export function sizeOf(key) {
   const b = memo().get(key);
   if (!b) return {w: 0, h: 0, d: 0, kg: 0};
   const {e, v} = whole(b), h = (e && e.h) || 19, d = (e && e.d) || 12.7;
-  const t = v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 300) && !e.own ? thick(e, v.pages) : e.t) : 1.6;
+  const t = v && v.t ? v.t : e ? (v && v.pages > 100 && !(e.kind === "single" && v.pages > 280) && !e.own ? thick(e, v.pages) : e.t) : 1.6;
   // (a big or boxed book faces out? No: spine out, always)
   return {w: t, h, d, kg: weightOf(e ? e.kind : "single", h, d, t)};
 }
-const thick = (e, p) => Math.max(0.9, Math.round((p <= 280 ? p * 0.0082 : 2.3 + (p - 280) * 0.0062) * 100) / 100 + (e.kind === "deluxe" ? 0.35 : 0));
+// (a page count far from the rest of its set is a slip in the lists, not a fat book)
+const thick = (e, p) => e.kind === "single" ? Math.min(e.t * 1.2, Math.max(e.t * 0.82, p * 0.0082)) : Math.max(0.9, Math.round((p <= 280 ? p * 0.0082 : 2.3 + (p - 280) * 0.0062) * 100) / 100 + (e.kind === "deluxe" ? 0.35 : 0));
 let m0 = null, m1 = new Map();
 function memo() { if (m0 !== db.books) { m0 = db.books; m1 = new Map(db.books.map(b => [b.id, b])); } return m1; }
 export const widthOf = keys => keys.reduce((t, k) => t + sizeOf(k).w, 0);

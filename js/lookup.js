@@ -178,7 +178,7 @@ function fullShape(m) {
 }
 
 // ---------- its English books ----------
-const OL_FIELDS = "title,subtitle,isbn,publisher,cover_i,first_publish_year,number_of_pages_median";
+const OL_FIELDS = "title,subtitle,isbn,publisher,cover_i,first_publish_year,number_of_pages_median,author_name";
 const PUBS = 'viz OR kodansha OR vertical OR yen OR "dark horse" OR "seven seas" OR "square enix" OR tokyopop OR "del rey" OR "one peace" OR titan OR denpa OR udon OR ablaze OR fantagraphics OR drawn OR "j-novel" OR airship OR "ghost ship" OR "simon" OR penguin OR arotahi OR inklore OR adv OR cmx OR "digital manga" OR kana OR abrams';
 async function fromOpenLibrary(title, author) {
   const sur = plain(String(author || "").split(",")[0]).split(" ").pop();
@@ -192,7 +192,7 @@ async function fromOpenLibrary(title, author) {
     if (!pub) continue;
     if (!isbn) isbn = all[0] || "";
     if (!isbn && !d.cover_i) continue;
-    out.push({title: d.title + (d.subtitle ? " : " + d.subtitle : ""), isbn, pub, img: d.cover_i ? "ol:" + d.cover_i : null, pages: d.number_of_pages_median || null, year: d.first_publish_year || null});
+    out.push({title: d.title + (d.subtitle ? " : " + d.subtitle : ""), isbn, pub, img: d.cover_i ? "ol:" + d.cover_i : null, pages: d.number_of_pages_median || null, year: d.first_publish_year || null, by: (d.author_name || [])[0] || ""});
   }
   return out;
 }
@@ -271,7 +271,8 @@ export async function findBooks(s, onStep) {
   const kin = new Set((s.related || []).map(r => plain(r.title)));
   const short = titles.map(t => t.split(/\s*[:~]\s+|\s+[-–—]\s+/)[0]).filter((t, i) => t !== titles[i] && plain(t).length >= 6 && !kin.has(plain(t)));
   const names0 = [...new Set([...titles, ...short, s.native].filter(Boolean).map(plain))], P = partsOf(names0);
-  const names = names0.filter(n => !P || ![...P.more, ...(P.front || [])].some(x => plain(x[1]) === n)).sort((a, b) => b.length - a.length);
+  // (Open Library leaves a "The" off the front of some names)
+  const names = [...names0, ...names0.filter(n => /^the /.test(n)).map(n => n.slice(4))].filter(n => !P || ![...P.more, ...(P.front || [])].some(x => plain(x[1]) === n)).sort((a, b) => b.length - a.length);
   const main = titles[0], say = onStep || (() => {});
   const asked = {};
   const safe = async (k, f) => { try { const r = await f(); asked[k] = r.length; say(k, r.length); return r; } catch (e) { asked[k] = e.message || "failed"; say(k, null); return []; } };
@@ -383,7 +384,8 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     else if (/omnibus|in1/.test(k) && vs.length < 3 && Math.max(...m.keys()) > 4 && vs.every(v => !v.from)) eds.delete(k);
   }
   // each edition: its publisher, its size, its volumes in order
-  const editions = [];
+  const editions = [], who = {};
+  for (const [b, r] of O) if (!r.other && b.by) who[b.by] = (who[b.by] || 0) + 1;
   for (const [key0, m] of eds) {
     const part = /^part:([^+]+)(?:\+(.*))?$/.exec(key0), key = part ? part[2] || "std" : key0, id = part ? key0.replace(/^part:/, "").replace(/\W+/g, "-") : key0;
     const def = EDITION[key], vols = [...m.values()].sort((a, b) => a.n - b.n);
@@ -401,19 +403,19 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     const pages = vols.map(v => v.pages).filter(x => x > 40).sort((a, b) => a - b), mid = pages.length ? pages[pages.length >> 1] : null;
     const size = sizeFor(kind, pub, key);
     const fma = key === "kanzen" && names.includes("fullmetal alchemist");
-    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, kind === "single" && mid > 300 ? null : mid, key), price: listPriceFor(kind, pub, key),
+    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, kind === "single" && mid > 280 ? null : mid, key), price: listPriceFor(kind, pub, key),
       vols: vols.map(v => { const o = {n: v.n}; if (v.isbn) o.isbn = v.isbn; if (v.img) o.img = v.img; if (v.date) o.date = v.date; else if (v.year) o.date = String(v.year); if (v.pages > 40) o.pages = v.pages; if (v.from) { o.from = v.from; o.to = v.to; } if (v.sub) o.sub = v.sub; if (v.pub && v.pub !== pub) o.pub = v.pub; return o; }),
       digital: !vols.some(v => /[ow]/.test(v.src))});
   }
   const order = {novel: 0, single: 0, omnibus: 1, deluxe: 2, box: 3};
   editions.sort((a, b) => (a.id === "std" ? -1 : b.id === "std" ? 1 : 0) || order[a.kind] - order[b.kind] || b.vols.length - a.vols.length);
-  return {editions, spin: [...spin].filter(x => x[1] > 1).map(x => x[0]), guides: guides.map(g => ({title: g.title, isbn: g.isbn, img: g.img, pages: g.pages}))};
+  return {editions, author: Object.keys(who).sort((a, b) => who[b] - who[a])[0] || "", spin: [...spin].filter(x => x[1] > 1).map(x => x[0]), guides: guides.map(g => ({title: g.title, isbn: g.isbn, img: g.img, pages: g.pages}))};
 }
 
 // ---------- one book, by the ISBN on its back ----------
 export async function bookByIsbn(isbn) {
   isbn = isbn13(isbn);
-  const j = await getJson("https://openlibrary.org/search.json?" + new URLSearchParams({isbn, fields: OL_FIELDS + ",author_name", limit: "1"}));
+  const j = await getJson("https://openlibrary.org/search.json?" + new URLSearchParams({isbn, fields: OL_FIELDS, limit: "1"}));
   const d = (j.docs || [])[0];
   if (d) return {isbn, title: d.title + (d.subtitle ? " : " + d.subtitle : ""), author: (d.author_name || [])[0] || "", pub: publisherOf(isbn) || publisherNamed(d.publisher), img: d.cover_i ? "ol:" + d.cover_i : null, pages: d.number_of_pages_median || null};
   return null;

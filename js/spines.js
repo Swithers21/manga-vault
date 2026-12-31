@@ -81,8 +81,9 @@ export function specOf(id) {
   else if (look.layout === "plain") Object.assign(o, {bg: main, ink: lum(main) > 0.4 ? "#16130f" : "#ffffff", numBg: "transparent", numInk: lum(main) > 0.4 ? "#16130f" : "#ffffff"});
   else Object.assign(o, {bg: mix(main, "#000000", 0.25), ink: "#ffffff", numBg: "rgba(0,0,0,.55)", numInk: "#ffffff", over: true});
   o.second = second;
-  const text = shortTitle(s.title) + (e.kind === "omnibus" || e.kind === "deluxe" ? "" : ""), len = h - o.numH - 0.9 - o.art - 1.5;
+  const text = shortTitle(e.id !== "std" && e.name.startsWith(s.title) ? e.name.split(", ")[0] : s.title), len = h - o.numH - 0.9 - o.art - 1.5;
   Object.assign(o, fit(o.font, text, Math.max(3, len), base));
+  o.numS = Math.min(even * 0.62, w * 0.8 / Math.max(0.3, widthIn(o.font, String(o.n))));
   o.titleAt = o.numH + 0.7;
   o.titleLen = Math.max(3, len);
   if (look.layout === "strip") {
@@ -114,7 +115,7 @@ function Drawn({o}) {
     ${o.layout === "art" && art ? html`<span class="sp-full" style=${"background-image:" + css(art)}></span>` : null}
     ${o.layout === "split" ? html`<span class="sp-top"></span>` : null}
     ${o.art && art ? html`<span class="sp-art" style=${"--a:" + o.art + ";background-image:" + css(art)}></span>` : null}
-    <span class="sp-n" style=${"--nh:" + o.numH + ";--ns:" + Math.min(o.w * 0.62, (o.w * 1.5) / Math.max(1.4, String(o.n).length * 0.95)) + ";" + fam}>${o.n}</span>
+    <span class="sp-n" style=${"--nh:" + o.numH + ";--ns:" + o.numS + ";" + fam}>${o.n}</span>
     <span class="sp-t" style=${"--at:" + o.titleAt + ";--len:" + o.titleLen + ";--fs:" + o.size + ";" + fam}>${o.lines.map(l => html`<span>${l}</span>`)}</span>
     <span class="sp-p" style=${"--ps:" + Math.min(0.62, o.w * 0.26)}>${o.pub}</span>`;
 }
