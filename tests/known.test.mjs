@@ -21,3 +21,17 @@ test("a scanned or pasted Naruto novel is the same one", async () => {
   assert.equal(knownSearch(readList("Naruto: Itachi's Story 1-2")[0].title)[0].title, "Naruto: Itachi's Story");
   assert.equal(knownIsbn("9781421591292").title, "Naruto: Sasuke's Story, Sunrise");
 });
+
+test("a spin-off doesn't take the volumes of the series it comes from", async () => {
+  const real = globalThis.fetch;
+  const docs = [1, 2, 3].map(n => ({title: "Hunter×Hunter " + n, isbn: ["97814215" + "0000" + n], publisher: ["VIZ Media"]})).concat({title: "My Hero Academia, Vol. 1", publisher: ["VIZ Media"], cover_i: 1});
+  let page;
+  globalThis.fetch = async url => ({ok: true, json: async () => String(url).includes("openlibrary") ? {docs} : String(url).includes("wikipedia") ? {query: {pages: [{title: page, revisions: [{slots: {main: {content: "{{Graphic novel list\n| VolumeNumber = 1\n| LicensedRelDate = August 4, 2015\n}}"}}}]}]}} : {results: []}});
+  try {
+    for (const [title, names, parent] of [["Hunter x Hunter: Kurapika's Memories", ["HUNTER×HUNTER: Kurapika Tsuioku-hen"], "Hunter x Hunter"], ["My Hero Academia: School Briefs", ["My Hero Academia"], "My Hero Academia"]]) {
+      page = parent;
+      const f = await findBooks({title, names, kind: "manga", related: [{how: "Main story", title: parent}]});
+      assert.deepEqual(f.editions, [], title);
+    }
+  } finally { globalThis.fetch = real; }
+});

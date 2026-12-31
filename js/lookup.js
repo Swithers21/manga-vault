@@ -43,6 +43,9 @@ const english = x => /^978[01]|^9798/.test(x);
 export const plain = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/×/g, "x").replace(/&/g, " and ").replace(/(\d)\s*[-‐‑‒–—~]\s*#?(?=\d)/g, "$1 to ").replace(/((?:3|2) to in to?|(?:3|2)[- ]in[- ]1)/g, m => m[0] + " in 1 ").replace(/['’`]/g, "")
   .replace(/[^\p{L}\p{N}#.]+/gu, " ").replace(/\.(?!\d)/g, " ").replace(/(\D)\./g, "$1 ").replace(/\s+/g, " ").replace(/([\u3040-\u9fff]) (?=[\u3040-\u9fff])/g, "$1").trim();
 
+// (a name with the spaces out: "Hunter×Hunter" and "Hunter x Hunter" are one)
+const flat = t => plain(t).replace(/ /g, "");
+
 // ---------- which edition a book is ----------
 // [key, how it's named, what kind, what it says on the book]
 export const EDITIONS = [
@@ -240,7 +243,7 @@ export function readWiki(text, names) {
 const OWN = /^(?:(?:the )?(?:volumes?|volume list|list of (?:volumes|chapters)|chapters?(?: list)?|manga|tankobon|publication|release|media|original (?:manga|series)|main series|light novels?|novels?|part \S+|part \S+ .*|season .*|(?:volumes?|chapters?) \d.*|english.*|print.*|collected volumes|\d.*|series))$/;
 // is this list, by the headings over it, another series' ("Tokyo Ghoul:re" on Tokyo Ghoul's page)? kin: the names of the series it's related to
 export const elsewhere = (head, names, kin) => head.split(" / ").some(h => !names.includes(h) && !(h.endsWith(" manga") && names.includes(h.slice(0, -6))) && (kin.has(h) || names.some(n => h.startsWith(n + " ") && !OWN.test(h.slice(n.length + 1)))));
-async function fromWikipedia(titles, names, kin) {
+async function fromWikipedia(titles, names, kin, parents) {
   const wiki = async list => {
     const q = new URLSearchParams({action: "query", prop: "revisions", rvprop: "content", rvslots: "main", redirects: "1", format: "json", formatversion: "2", origin: "*", titles: list.slice(0, 40).join("|")});
     const j = await getJson("https://en.wikipedia.org/w/api.php?" + q);
@@ -255,6 +258,9 @@ async function fromWikipedia(titles, names, kin) {
     if (names.some(n => pl.startsWith("list of " + n + " ")) && !pages.some(q => q.title === m[1].trim())) more.add(m[1].trim());
   }
   if (more.size) pages.push(...await wiki([...more]));
+  // (a spin-off's name often leads to the page of the series it came from: none of those volumes are its own)
+  const about = t => flat(t.replace(/^lists? of /i, "").replace(/\s*\([^)]*\)$/, "").replace(/ (?:manga )?(?:chapters|volumes|light novels)(?: \(.*)?$/i, ""));
+  for (let i = pages.length - 1; i >= 0; i--) if (parents.has(about(pages[i].title))) pages.splice(i, 1);
   const lists = pages.filter(p => /^Lists? of/.test(p.title)), use = lists.length ? lists.concat(pages.filter(p => !/^Lists? of/.test(p.title))) : pages;
   const out = [], seen = new Set();
   for (const p of use) for (const v of readWiki(p.text, names)) {
@@ -280,8 +286,10 @@ export async function findBooks(s, onStep) {
   // (a name with its subtitle left off also counts: "Demon Slayer" for "Demon Slayer: Kimetsu no Yaiba")
   // (not when that's the name of the series this one comes from: "Attack on Titan" for "Attack on Titan: No Regrets")
   const kin = new Set((s.related || []).map(r => plain(r.title)));
-  const short = titles.map(t => t.split(/\s*[:~]\s+|\s+[-–—]\s+/)[0]).filter((t, i) => t !== titles[i] && plain(t).length >= 6 && !kin.has(plain(t)));
-  const names0 = [...new Set([...titles, ...short, s.native].filter(Boolean).map(plain))], P = partsOf(names0);
+  // (the series this one comes from, by name: "Hunter x Hunter" for "Hunter x Hunter: Kurapika's Memories". Its books aren't this one's)
+  const own = flat(s.title), parents = new Set((s.related || []).map(r => flat(r.title)).filter(k => k && k !== own && own.startsWith(k)));
+  const short = titles.map(t => t.split(/\s*[:~]\s+|\s+[-–—]\s+/)[0]).filter((t, i) => t !== titles[i] && plain(t).length >= 6 && !kin.has(plain(t)) && !parents.has(flat(t)));
+  const names0 = [...new Set([...titles, ...short, s.native].filter(Boolean).map(plain))].filter(n => !parents.has(flat(n))), P = partsOf(names0);
   // (Open Library leaves a "The" off the front of some names)
   const names = [...names0, ...names0.filter(n => /^the /.test(n)).map(n => n.slice(4))].filter(n => !P || ![...P.more, ...(P.front || [])].some(x => plain(x[1]) === n)).sort((a, b) => b.length - a.length);
   const main = titles[0], say = onStep || (() => {});
@@ -295,7 +303,7 @@ export async function findBooks(s, onStep) {
       for (const t of [...titles.slice(1, 3), ...short.slice(0, 1)]) { if (r.length >= 4) break; r = r.concat(await fromOpenLibrary(tidy(t), s.author)); }
       return r;
     }),
-    safe("wiki", () => fromWikipedia([...new Set([...titles.slice(0, 3), ...short.slice(0, 1)].map(t => t.replace(/[’`]/g, "'")))], names, kin)),
+    safe("wiki", () => fromWikipedia([...new Set([...titles.slice(0, 3), ...short.slice(0, 1)].filter(t => !parents.has(flat(t))).map(t => t.replace(/[’`]/g, "'")))], names, kin, parents)),
     safe("apple", async () => {
       const sur = plain(String(s.author || "").split(",")[0]).split(" ").pop() || "";
       const r = await fromApple(main + " " + sur);
@@ -325,7 +333,9 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
   const read = list => list.map(b => [b, readTitle(b.title, names)]).filter(x => x[1]);
   const O = read(ol), A = read(apple), all = [...O, ...A].map(x => x[1]);
   const saysNovel = all.some(r => r.novel), saysManga = all.some(r => r.manga);
-  const mineIs = r => novelSeries ? (r.novel || (!r.manga && !saysNovel) || (!r.manga && saysManga)) : !r.novel;
+  // (a novel with the very name of the manga it came from: only what says it's a novel)
+  const twin = novelSeries && ((s && s.related) || []).some(r => r.how === "Main story" && flat(r.title) === flat(s.title));
+  const mineIs = r => twin ? r.novel : novelSeries ? (r.novel || (!r.manga && !saysNovel) || (!r.manga && saysManga)) : !r.novel;
   const numbered = {};
   for (const [, r] of O) if (r.n != null) numbered[r.ed || ""] = true;
   for (const [b, r] of O) {
@@ -378,6 +388,11 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     if (!v.date && b.date) v.date = b.date;
     v.src += "a";
     if (!v.pub) v.pub = publisherOf(b.eisbn);
+  }
+  // (a novel with a volume list: numbers past its end that only shop listings have are the manga's)
+  if (novelSeries && eds.has("std")) {
+    const m = eds.get("std"), last = Math.max(0, ...[...m.values()].filter(v => v.src.includes("w")).map(v => v.n));
+    if (last) for (const [n, v] of m) if (n > last && !v.src.includes("w")) m.delete(n);
   }
   // ("Naruto #1-3" and "Naruto Omnibus 1" are the same books: one edition; and a stray book or two with a range of
   // volumes in its name isn't an edition)
