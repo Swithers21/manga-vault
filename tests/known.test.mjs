@@ -44,3 +44,19 @@ test("the heading after a list's footer is read, so manga volumes aren't counted
   const page = "==Light novels==\n{{Graphic novel list/header\n| Width = 1\n}}\n" + list(1, "May 1, 2018") + "{{Graphic novel list/footer}}\n==Manga==\n===Main===\n{{Graphic novel list/header\n}}\n" + list(1, "June 1, 2018") + "{{Graphic novel list/footer}}\n";
   assert.deepEqual(readWiki(page, []).map(v => [v.n, v.novel, v.date]), [[1, true, "2018-05-01"], [1, false, "2018-06-01"]]);
 });
+
+test("editions the catalogs half list are completed from the publishers", async () => {
+  const {knownEditions} = await import("../js/known.js");
+  const real = globalThis.fetch;
+  globalThis.fetch = async url => ({ok: true, json: async () => String(url).includes("openlibrary") ? {docs: [{title: "Vinland Saga, Book 1", isbn: ["9781612624204"], publisher: ["Kodansha"]}, {title: "Vampire Hunter D Omnibus: Book Two", isbn: ["9781506731872"], publisher: ["Dark Horse"]}]} : String(url).includes("wikipedia") ? {query: {pages: []}} : {results: []}});
+  try {
+    const hunter = await findBooks({title: "Vampire Hunter D", kind: "novel"});
+    assert.equal(hunter.editions.find(e => e.id === "omnibus").vols.length, 10);
+    assert.equal(hunter.editions.find(e => e.id === "omnibus").vols[0].isbn, "9781506725307");
+    const vinland = await findBooks({title: "Vinland Saga", kind: "manga"});
+    assert.equal(vinland.editions.find(e => e.id === "deluxe").vols.length, 8);
+    assert.ok(!vinland.editions.some(e => e.id === "omnibus"));
+  } finally { globalThis.fetch = real; }
+  assert.equal(knownEditions("manga", "Vampire Hunter D"), null);
+  for (const [k, t] of [["novel", "Vampire Hunter D"], ["manga", "Vinland Saga"]]) for (const e of knownEditions(k, t).add) for (const [, isbn] of e.vols) assert.ok(okIsbn(isbn), isbn);
+});

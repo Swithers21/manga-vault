@@ -92,6 +92,9 @@ export function mergeBooks(s, found) {
     for (const v of f.vols) { const o = m.get(v.n); m.set(v.n, o ? Object.assign({}, v, o.own ? o : {}, o.price ? {price: o.price} : {}, e.own ? {skip: o.skip} : {}, o.c ? {c: o.c} : {}, o.img && !v.img ? {img: o.img} : {}) : v); }
     return Object.assign({}, f, {vols: [...m.values()].sort((a, b) => a.n - b.n)}, e.own ? {name: e.name, h: e.h, d: e.d, t: e.t, price: e.price, own: true} : {});
   });
+  // a listing that turned out not to be a real edition goes, unless something in it is yours
+  const mine = e => e.own || e.vols.some(v => v.own || owned().has(bookId(s.id, e.id, v.n)) || db.wants.some(w => w.id === bookId(s.id, e.id, v.n)));
+  for (let i = eds.length - 1; i >= 0; i--) if ((found.drop || []).includes(eds[i].id) && !mine(eds[i])) eds.splice(i, 1);
   for (const f of found.editions) if (!eds.some(e => e.id === f.id)) eds.push(f);
   return eds;
 }

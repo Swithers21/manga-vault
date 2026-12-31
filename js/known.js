@@ -16,6 +16,20 @@ const BOOKS = [
 ];
 // sets the catalogs only half list: found by the search as usual, but their volumes are these
 const SETS = {"My Hero Academia: School Briefs": [[1, "9781974704866", ""], [2, "9781421582719", "", "2019-07-02"], [3, "9781974703777", "", "2019-10-01"], [4, "9781974713318", "", "2020-03-03"], [5, "9781974724079", "", "2021-10-05"], [6, "9781974734252", "", "2023-01-24"]]};
+// editions the catalogs get wrong or only half list, from the publishers: by the series' kind and name. "drop": a
+// listing that isn't a real edition. A volume is [number, ISBN, its own name, date, first and last volume inside]
+const inside = (list, k) => list.map(([n, isbn, date]) => [n, isbn, "", date, (n - 1) * k + 1, n * k]);
+const EDITIONS = {
+  "novel:vampire hunter d": {drop: [], add: [{id: "omnibus", name: "Omnibus", kind: "omnibus", pub: "Dark Horse", pages: 640, vols: [
+    ...inside([[1, "9781506725307", "2021-10-26"], [2, "9781506731872", "2022-09-13"], [3, "9781506731889", "2023-02-28"], [4, "9781506739656", "2023-12-12"],
+      [5, "9781506739663", "2024-04-30"], [6, "9781506739670", "2024-08-13"], [7, "9781506744636", "2025-01-28"]], 3),
+    [8, "9781506744643", "", "2025-05-27"], [9, "9781506744650", "", "2025-09-23"], [10, "9781506752112", "", "2026-01-20"]]}]},
+  // (the ordinary English books are two-in-one already, so there is no separate omnibus)
+  "manga:vinland saga": {drop: ["omnibus"], add: [{id: "deluxe", name: "Deluxe Edition", kind: "deluxe", pub: "Kodansha", pages: 640, vols: inside([
+    [1, "9781646519781", "2024-02-06"], [2, "9781646519798", "2024-04-23"], [3, "9781646519804", "2024-06-18"], [4, "9781646519811", "2024-09-03"],
+    [5, "9781646519828", "2024-11-05"], [6, "9781646519835", "2025-02-04"], [7, "9781646519842", "2025-05-06"], [8, "9781646519859", "2025-09-02"]], 3)}]}
+};
+export const knownEditions = (kind, title) => EDITIONS[(kind === "novel" ? "novel:" : "manga:") + words(title).join(" ")] || null;
 const words = s => String(s || "").toLowerCase().replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 const series = ([title, author]) => ({al: null, title, names: [], author, kind: "novel"});
 const same = t => words(t).join(" ");

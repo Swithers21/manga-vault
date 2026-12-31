@@ -3,7 +3,7 @@
 // all asked straight from this device: Open Library (printed books, by ISBN), Wikipedia (volume lists with English dates,
 // including ones not out yet) and Apple Books (covers of single volumes and novels). No keys, nothing kept anywhere else.
 import {sizeFor, thicknessFor, listPriceFor} from "./formats.js";
-import {knownSearch, knownVolumes, knownIsbn} from "./known.js";
+import {knownSearch, knownVolumes, knownIsbn, knownEditions} from "./known.js";
 
 // ---------- who publishes it, by the start of its ISBN ----------
 const PREFIXES = [
@@ -280,7 +280,7 @@ async function fromWikipedia(titles, names, kin, parents) {
 // everything put together: {editions: [{id, name, kind, pub, h, d, t, price, vols: [{n, isbn, img, date, pages, from, to, sub}]}], spin: [names], asked: {ol, wiki, apple}}
 export async function findBooks(s, onStep) {
   const known = knownVolumes(s.title);
-  if (known) return {editions: [knownEdition(known)], author: s.author || "", spin: [], guides: [], asked: {}};
+  if (known) return {editions: [madeEdition({id: "std", name: "Light novel", kind: "novel", pub: "VIZ Media"}, known)], author: s.author || "", spin: [], guides: [], asked: {}};
   const novelSeries = s.kind === "novel";
   const titles = [...new Set([s.title, ...(s.names || [])])].filter(t => t && plain(t).length > 1);
   // (a name with its subtitle left off also counts: "Demon Slayer" for "Demon Slayer: Kimetsu no Yaiba")
@@ -311,12 +311,14 @@ export async function findBooks(s, onStep) {
     })
   ]);
   if (!ol.length && !wiki.length && !apple.length && [asked.ol, asked.wiki, asked.apple].every(x => typeof x === "string")) { const e = new Error("The book lists can't be reached right now."); e.offline = true; throw e; }
-  return Object.assign(assemble({ol, wiki, apple}, names, novelSeries, s), {asked});
+  const out = assemble({ol, wiki, apple}, names, novelSeries, s), fix = knownEditions(s.kind, s.title);
+  if (fix) out.editions = out.editions.filter(e => !fix.drop.includes(e.id) && !fix.add.some(x => x.id === e.id)).concat(fix.add.map(e => madeEdition(e, e.vols)));
+  return Object.assign(out, {asked, drop: fix ? fix.drop : []});
 }
-function knownEdition(vols) {
-  const z = sizeFor("novel", "VIZ Media", "std");
-  return {id: "std", name: "Light novel", kind: "novel", pub: "VIZ Media", h: z.h, d: z.d, t: thicknessFor("novel", null, "std"), tv: 2, price: listPriceFor("novel", "VIZ Media", "std"),
-    vols: vols.map(([n, isbn, sub, date]) => Object.assign({n, isbn}, sub ? {sub} : {}, date ? {date} : {})), digital: false};
+function madeEdition({id, name, kind, pub, pages}, vols) {
+  const z = sizeFor(kind, pub, id);
+  return {id, name, kind, pub, h: z.h, d: z.d, t: thicknessFor(kind, pages || null, id), tv: 2, price: listPriceFor(kind, pub, id),
+    vols: vols.map(([n, isbn, sub, date, from, to]) => Object.assign({n, isbn}, sub ? {sub} : {}, date ? {date} : {}, from ? {from, to} : {})), digital: false};
 }
 export function assemble({ol, wiki, apple}, names, novelSeries, s) {
   const eds = new Map(), spin = new Map(), guides = [];
