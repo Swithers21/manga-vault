@@ -1,8 +1,8 @@
 // Adding manga: search every series there is, paste a list of what you have, or scan the barcodes on the backs.
 import {html, useState, useEffect, useRef, Icon, Sheet, Cover, Seg, plural, toast, ranges, readRanges, Empty} from "../ui.js";
 import {db, useDb, put} from "../store.js";
-import {searchSeries, seriesInfo, seriesInfos, findBooks, searchMany, readList, plain, bookByIsbn, seriesFromTitle, okIsbn, isbn13, publisherOf, partName} from "../lookup.js";
-import {seriesId, seriesOf, keepInfo, addVolumes, owned, bookId, edState, setSeries, KINDS, volOf, PRINTS} from "../books.js";
+import {searchSeries, seriesInfo, seriesInfos, findBooks, searchMany, completed, readList, plain, bookByIsbn, seriesFromTitle, okIsbn, isbn13, publisherOf, partName} from "../lookup.js";
+import {seriesId, seriesOf, keepInfo, addVolumes, owned, bookId, edState, setSeries, mergeBooks, KINDS, volOf, PRINTS} from "../books.js";
 import {sizeFor, thicknessFor, listPriceFor} from "../formats.js";
 import {go, back} from "../nav.js";
 import {colorBooks} from "../spines.js";
@@ -41,7 +41,8 @@ export function AddScreen({tab, q}) {
 // a series' details and its books, looked up and kept. Returns the series as it's kept
 export async function bringIn(r, info) {
   const id = r.al ? seriesId(r.al) : "x-" + plain(r.title).replace(/[^\p{L}\p{N}]+/gu, "-"), had = seriesOf(id);
-  if (had && had.eds.length) return had;
+  // (already kept: with any editions it has gained since)
+  if (had && had.eds.length) { const f = completed(had); return f ? Object.assign({}, had, {eds: mergeBooks(had, f)}) : had; }
   const i = info || (r.al ? await seriesInfo(r.al) : {al: null, title: r.title, names: [], native: "", author: r.author || "", kind: r.kind || "manga", genres: [], related: []});
   const f = await findBooks(i);
   if (!r.al) { const v = (f.editions[0] || {vols: []}).vols.find(x => x.img); i.coverImg = v ? v.img : null; i.author = i.author || f.author; }
