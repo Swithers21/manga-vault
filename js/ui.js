@@ -108,7 +108,12 @@ export const Stepper = ({value, onChange, min = 0, label}) => html`<span class="
 export function Cover({s, ed, v, w = 160, bid, ghost, children}) {
   const list = [];
   if (bid && coverPic(bid)) list.push(coverPic(bid));
-  if (v) { list.push(picture(v.img, w)); if (v.isbn) list.push(isbnPicture(v.isbn, ed && ed.pub)); } else if (s) { const f = ((s.eds || []).find(e => e.vols.length) || {vols: []}).vols.find(x => x.img); list.push(s.cover ? (w > 240 ? s.cover : s.thumb || s.cover) : f ? picture(f.img, w) : null); }
+  // (the English book's own cover first: the list's picture, then the publisher's or Open Library's by its ISBN. The
+  // series' own art, usually the Japanese, only when there is none)
+  const english = x => x ? [picture(x.img, w), x.isbn && isbnPicture(x.isbn, ed && ed.pub), x.isbn && "https://covers.openlibrary.org/b/isbn/" + x.isbn + (w > 180 ? "-L" : "-M") + ".jpg?default=false"] : [];
+  const art = s && s.cover ? (w > 240 ? s.cover : s.thumb || s.cover) : null;
+  if (v) list.push(...english(v), art);
+  else if (s) { const e = (s.eds || []).find(x => x.vols.length); list.push(...english(e && e.vols.find(x => x.img || x.isbn)), art); }
   const src = list.filter(Boolean), key = src.join("|"), [bad, setBad] = useState({key: "", n: 0}), n = bad.key === key ? bad.n : 0;
   return html`<span class=${"cover" + (ghost ? " ghost" : "")} style=${"--c1:" + ((v && v.c && v.c[0]) || (s && s.color) || "#5b6472")}>
     ${src[n] ? html`<img key=${src[n]} src=${src[n]} alt="" loading="lazy" decoding="async" onError=${() => setBad({key, n: n + 1})} onLoad=${e => { if (e.target.naturalWidth < 20) setBad({key, n: n + 1}); }}/>` : html`<span class="cover-none"><b>${s ? s.title : ""}</b>${v ? html`<i>${v.n}</i>` : null}</span>`}${children}</span>`;

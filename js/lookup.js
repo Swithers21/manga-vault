@@ -3,6 +3,7 @@
 // all asked straight from this device: Open Library (printed books, by ISBN), Wikipedia (volume lists with English dates,
 // including ones not out yet) and Apple Books (covers of single volumes and novels). No keys, nothing kept anywhere else.
 import {sizeFor, thicknessFor, listPriceFor} from "./formats.js";
+import {knownSearch, knownVolumes, knownIsbn} from "./known.js";
 
 // ---------- who publishes it, by the start of its ISBN ----------
 const PREFIXES = [
@@ -145,6 +146,11 @@ const shape = m => ({al: m.id, title: nameOf(m.title), names: [...new Set([m.tit
   cover: m.coverImage.extraLarge || m.coverImage.large, thumb: m.coverImage.large, color: m.coverImage.color || null, banner: m.bannerImage || null, country: m.countryOfOrigin});
 // series by name
 export async function searchSeries(q, {kind, page} = {}) {
+  const own = page > 1 ? [] : knownSearch(q, kind);
+  if (own.length) return own.concat(await fromAniList(q, {kind, page}).catch(() => []));
+  return fromAniList(q, {kind, page});
+}
+async function fromAniList(q, {kind, page} = {}) {
   const d = await ani("query($q:String,$p:Int,$f:[MediaFormat]){Page(page:$p,perPage:24){pageInfo{hasNextPage} media(search:$q,type:MANGA,format_in:$f,isAdult:false,sort:SEARCH_MATCH){" + MEDIA + "}}}",
     {q, p: page || 1, f: kind === "novel" ? ["NOVEL"] : kind === "manga" ? ["MANGA", "ONE_SHOT"] : ["MANGA", "NOVEL", "ONE_SHOT"]});
   // (AniList's order, but a well-known series whose name starts with what you typed goes first)
@@ -267,6 +273,8 @@ async function fromWikipedia(titles, names, kin) {
 
 // everything put together: {editions: [{id, name, kind, pub, h, d, t, price, vols: [{n, isbn, img, date, pages, from, to, sub}]}], spin: [names], asked: {ol, wiki, apple}}
 export async function findBooks(s, onStep) {
+  const known = knownVolumes(s.title);
+  if (known) return {editions: [knownEdition(known)], author: s.author || "", spin: [], guides: [], asked: {}};
   const novelSeries = s.kind === "novel";
   const titles = [...new Set([s.title, ...(s.names || [])])].filter(t => t && plain(t).length > 1);
   // (a name with its subtitle left off also counts: "Demon Slayer" for "Demon Slayer: Kimetsu no Yaiba")
@@ -296,6 +304,11 @@ export async function findBooks(s, onStep) {
   ]);
   if (!ol.length && !wiki.length && !apple.length && [asked.ol, asked.wiki, asked.apple].every(x => typeof x === "string")) { const e = new Error("The book lists can't be reached right now."); e.offline = true; throw e; }
   return Object.assign(assemble({ol, wiki, apple}, names, novelSeries, s), {asked});
+}
+function knownEdition(vols) {
+  const z = sizeFor("novel", "VIZ Media", "std");
+  return {id: "std", name: "Light novel", kind: "novel", pub: "VIZ Media", h: z.h, d: z.d, t: thicknessFor("novel", null, "std"), tv: 2, price: listPriceFor("novel", "VIZ Media", "std"),
+    vols: vols.map(([n, isbn, sub, date]) => Object.assign({n, isbn}, sub ? {sub} : {}, date ? {date} : {})), digital: false};
 }
 export function assemble({ol, wiki, apple}, names, novelSeries, s) {
   const eds = new Map(), spin = new Map(), guides = [];
@@ -419,6 +432,8 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
 // ---------- one book, by the ISBN on its back ----------
 export async function bookByIsbn(isbn) {
   isbn = isbn13(isbn);
+  const own = knownIsbn(isbn);
+  if (own) return own;
   const j = await getJson("https://openlibrary.org/search.json?" + new URLSearchParams({isbn, fields: OL_FIELDS, limit: "1"}));
   const d = (j.docs || [])[0];
   if (d) return {isbn, title: d.title + (d.subtitle ? " : " + d.subtitle : ""), author: (d.author_name || [])[0] || "", pub: publisherOf(isbn) || publisherNamed(d.publisher), img: d.cover_i ? "ol:" + d.cover_i : null, pages: d.number_of_pages_median || null};
@@ -489,6 +504,7 @@ export async function searchMany(items) {
     const again = lost.map((i, k) => [i, names[k]]).filter(x => x[1]);
     if (again.length) (await ask(again.map(([i, t]) => ({title: t, novel: items[i].novel})))).forEach((r, k) => { out[again[k][0]] = r; });
   }
+  items.forEach((x, i) => { const own = knownSearch(x.title, x.novel ? "novel" : null); if (own.length) out[i] = own.concat(out[i]); });
   return out;
 }
 // more like the series you have

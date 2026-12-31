@@ -9,7 +9,7 @@ import {colorBooks} from "../spines.js";
 import {startScan} from "../scan.js";
 
 export const KIND_WORD = {manga: "Manga", novel: "Light novel", oneshot: "One-shot"};
-export const Tile = ({r, onPick, note}) => { const have = db.series.find(s => s.al === r.al && r.al), n = have ? db.books.filter(b => b.sid === have.id).length : 0; return html`<button type="button" class="tile" onClick=${() => onPick(r)}><${Cover} s=${{title: r.title, cover: r.cover, thumb: r.thumb, color: r.color, eds: []}} w=${200}>${n ? html`<span class="obi"><b>${n}</b> on your shelf</span>` : null}</${Cover}><b class="tile-t">${r.title}</b><small>${note || [KIND_WORD[r.kind], r.year].filter(Boolean).join(", ")}</small></button>`; };
+export const Tile = ({r, onPick, note}) => { const have = db.series.find(s => r.al ? s.al === r.al : s.title === r.title), n = have ? db.books.filter(b => b.sid === have.id).length : 0; return html`<button type="button" class="tile" onClick=${() => onPick(r)}><${Cover} s=${{title: r.title, cover: r.cover, thumb: r.thumb, color: r.color, eds: []}} w=${200}>${n ? html`<span class="obi"><b>${n}</b> on your shelf</span>` : null}</${Cover}><b class="tile-t">${r.title}</b><small>${note || [KIND_WORD[r.kind], r.year].filter(Boolean).join(", ")}</small></button>`; };
 
 export function AddScreen({tab, q}) {
   useDb();
@@ -30,7 +30,7 @@ export function AddScreen({tab, q}) {
     ${t === "search" ? html`<div class="searchbox"><${Icon} name="search"/><input type="search" autofocus placeholder="Title or ISBN" aria-label="Title or ISBN" value=${text} onInput=${e => setText(e.target.value)}/></div>
       <${Seg} small label="Kind" options=${[["all", "Everything"], ["manga", "Manga"], ["novel", "Light novels"]]} value=${kind} onPick=${setKind}/>
       ${err ? html`<p class="soft" role="status">${err}</p>` : null}
-      ${res ? html`<div class="tiles">${res.map(r => html`<${Tile} key=${r.al} r=${r} onPick=${setPick}/>`)}</div>
+      ${res ? html`<div class="tiles">${res.map(r => html`<${Tile} key=${r.al || r.title} r=${r} onPick=${setPick}/>`)}</div>
         ${text.trim() ? html`<p class="soft">Not here? <button type="button" class="link" onClick=${() => setPick({al: null, title: text.trim(), names: [], kind: kind === "novel" ? "novel" : "manga"})}>Look for books called “${text.trim()}”</button></p>` : null}` : !text ? html`<p class="soft">Side stories, spin-offs and light novels have their own entries. Omnibuses and deluxe editions are inside each series.</p>` : null}` : null}
     ${t === "list" ? html`<${FromList} first=${tab === "list" ? q : ""}/>` : null}
     ${t === "scan" ? html`<${Scan}/>` : null}
@@ -97,7 +97,7 @@ function FromList({first}) {
     setState("adding");
     const missed = [], said = [];
     let infos = new Map();
-    try { const ids = [...new Set(work.filter(x => x.pick >= 0).map(x => x.found[x.pick].al))]; for (let i = 0; i < ids.length; i += 50) for (const s of await seriesInfos(ids.slice(i, i + 50))) infos.set(s.al, s); } catch (e) { setState("The series list can't be reached right now. Try again in a moment."); return; }
+    try { const ids = [...new Set(work.filter(x => x.pick >= 0).map(x => x.found[x.pick].al).filter(Boolean))]; for (let i = 0; i < ids.length; i += 50) for (const s of await seriesInfos(ids.slice(i, i + 50))) infos.set(s.al, s); } catch (e) { setState("The series list can't be reached right now. Try again in a moment."); return; }
     let n = 0;
     const queue = [...work];
     // (three at a time: quick, without asking any one of the book lists too often)
