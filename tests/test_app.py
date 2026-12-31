@@ -403,7 +403,12 @@ class App(unittest.TestCase):
                 p.evaluate("document.querySelector('i.sheet').remove()")
             else:
                 p.evaluate("history.replaceState(history.state, '', '#/settings/')")   # (moved about since it was opened)
-                p.evaluate("navigator.serviceWorker.getRegistration().then(r => { r.update(); })")
+                # (a check the browser had already begun, on the old files, can swallow this one: ask until the new version is seen)
+                for _ in range(10):
+                    p.evaluate("navigator.serviceWorker.getRegistration().then(r => { r.update(); })")
+                    p.wait_for_timeout(1000)
+                    if p.evaluate("caches.has('mgv-app-2')"):
+                        break
             try:
                 p.wait_for_selector("h1:text-is('Newer settings')", timeout=20000)
             except Exception:
