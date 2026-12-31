@@ -87,6 +87,8 @@ class App(unittest.TestCase):
     def test_missing(self):
         p = self.open(PC, "#/series/a106")
         self.assertEqual(p.inner_text(".needs .need-list"), "23–31")
+        b = p.locator(".vol >> nth=22").locator(".cover").bounding_box()   # (a missing volume's faded cover is in its place)
+        self.assertGreater(b["width"], 60)
         p.click(".vol >> nth=22 >> .vol-b")
         self.assertEqual(p.inner_text(".needs .need-list"), "24–31")
         p.click(".toast button")
@@ -239,7 +241,7 @@ class App(unittest.TestCase):
                 self.assertGreaterEqual(round(x, 2), need, v)
 
     def test_nothing_too_wide(self):
-        for size in (PHONE, (360, 740), DUO, OPEN):
+        for size in (PHONE, (360, 740), DUO, OPEN, PC):
             p = self.open(size)
             for h in ("series", "series/a106", "shop", "shop/soon", "shop/wish", "shop/find", "value", "pick", "rooms", "settings", "add", "add/list"):
                 p.evaluate("h => { location.hash = '#/' + h; }", h)

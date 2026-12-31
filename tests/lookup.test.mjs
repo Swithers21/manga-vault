@@ -1,7 +1,7 @@
 // How book titles, lists you write, Wikipedia's tables and barcodes are read. Run: node --test tests/
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readTitle, readList, readWiki, readDate, assemble, isbn13, okIsbn, publisherOf, seriesFromTitle, plain} from "../js/lookup.js";
+import {elsewhere, readTitle, readList, readWiki, readDate, assemble, isbn13, okIsbn, publisherOf, seriesFromTitle, plain} from "../js/lookup.js";
 import {readLine} from "../js/scan.js";
 
 const t = (s, ...names) => { const r = readTitle(s, names); return r && (r.other ? r.other : [r.n, r.ed, r.from, r.to]); };
@@ -41,6 +41,15 @@ test("books put together: gaps filled, omnibuses' insides, a series under two na
   assert.equal(e.z.name, "Dragon Ball Z");
   assert.equal(e.z.vols.length, 26);
   assert.deepEqual([e["3in1"].vols[2].from, e["3in1"].vols[2].to], [7, 9]);
+});
+test("another series' list on the same page, and extras past the end", () => {
+  const k = new Set(["tokyo ghoul re"]);
+  assert.ok(elsewhere("volumes / tokyo ghoul re / volumes", ["tokyo ghoul"], k));
+  assert.ok(elsewhere("tokyo ghoul jack", ["tokyo ghoul"], k));
+  assert.ok(!elsewhere("volumes / tokyo ghoul / volumes 1 to 14", ["tokyo ghoul"], k));
+  assert.ok(!elsewhere("tokyo ghoul volumes", ["tokyo ghoul"], k));
+  const r = assemble({ol: [], wiki: Array.from({length: 13}, (_, i) => ({n: i + 1, isbn: "", date: "2005-01-01", novel: false, ed: null})), apple: []}, ["death note"], false, {author: "", status: "FINISHED", jp: 12});
+  assert.deepEqual(r.editions[0].vols.filter(v => v.skip).map(v => v.n), [13]);
 });
 test("a barcode, from one line of the picture", () => {
   const L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"], P = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"], flip = s => [...s].map(c => 1 - c).join(""), back = s => [...s].reverse().join("");

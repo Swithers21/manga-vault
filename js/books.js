@@ -85,7 +85,7 @@ export function mergeBooks(s, found) {
     const f = found.editions.find(x => x.id === e.id);
     if (!f) return e;
     const m = new Map(e.vols.map(v => [v.n, v]));
-    for (const v of f.vols) { const o = m.get(v.n); m.set(v.n, o ? Object.assign({}, v, o.own ? o : {}, o.price ? {price: o.price} : {}, o.c ? {c: o.c} : {}, o.img && !v.img ? {img: o.img} : {}) : v); }
+    for (const v of f.vols) { const o = m.get(v.n); m.set(v.n, o ? Object.assign({}, v, o.own ? o : {}, o.price ? {price: o.price} : {}, e.own ? {skip: o.skip} : {}, o.c ? {c: o.c} : {}, o.img && !v.img ? {img: o.img} : {}) : v); }
     return Object.assign({}, f, {vols: [...m.values()].sort((a, b) => a.n - b.n)}, e.own ? {name: e.name, h: e.h, d: e.d, t: e.t, price: e.price, own: true} : {});
   });
   for (const f of found.editions) if (!eds.some(e => e.id === f.id)) eds.push(f);

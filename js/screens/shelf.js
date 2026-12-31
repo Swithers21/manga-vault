@@ -139,7 +139,7 @@ export function ShelfScreen() {
       dragged.current = true;
       d.keys = held.includes(k) ? held : k.startsWith("obj:") || each === "one" ? [k] : records().flatMap(c => [...c.shelves.flat(), ...(c.back || []).flat()]).filter(x => !x.startsWith("obj:") && setOf(x) === setOf(k));
       d.ghost = document.createElement("div");
-      d.ghost.className = "ghost";
+      d.ghost.className = "in-hand";
       d.ghost.textContent = d.keys.length > 1 ? plural(d.keys.length, "book") : d.from.label;
       document.body.appendChild(d.ghost);
       setHeld(d.keys);

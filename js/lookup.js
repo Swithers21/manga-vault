@@ -232,7 +232,9 @@ export function readWiki(text, names) {
   return out;
 }
 const OWN = /^(?:(?:the )?(?:volumes?|volume list|list of (?:volumes|chapters)|chapters?(?: list)?|manga|tankobon|publication|release|media|original (?:manga|series)|main series|light novels?|novels?|part \S+|part \S+ .*|season .*|(?:volumes?|chapters?) \d.*|english.*|print.*|collected volumes|\d.*|series))$/;
-async function fromWikipedia(titles, names) {
+// is this list, by the headings over it, another series' ("Tokyo Ghoul:re" on Tokyo Ghoul's page)? kin: the names of the series it's related to
+export const elsewhere = (head, names, kin) => head.split(" / ").some(h => !names.includes(h) && !(h.endsWith(" manga") && names.includes(h.slice(0, -6))) && (kin.has(h) || names.some(n => h.startsWith(n + " ") && !OWN.test(h.slice(n.length + 1)))));
+async function fromWikipedia(titles, names, kin) {
   const wiki = async list => {
     const q = new URLSearchParams({action: "query", prop: "revisions", rvprop: "content", rvslots: "main", redirects: "1", format: "json", formatversion: "2", origin: "*", titles: list.slice(0, 40).join("|")});
     const j = await getJson("https://en.wikipedia.org/w/api.php?" + q);
@@ -250,6 +252,7 @@ async function fromWikipedia(titles, names) {
   const lists = pages.filter(p => /^Lists? of/.test(p.title)), use = lists.length ? lists.concat(pages.filter(p => !/^Lists? of/.test(p.title))) : pages;
   const out = [], seen = new Set();
   for (const p of use) for (const v of readWiki(p.text, names)) {
+    if (elsewhere(v.head, names, kin)) continue;
     const own = !v.last || OWN.test(v.last) || names.some(n => v.last === n || v.last.startsWith(n + " ") && OWN.test(v.last.slice(n.length + 1)) || v.last === n + " manga");
     let ed = null;
     for (const e of EDITIONS) if (e[3].test(v.head)) { ed = e[0]; break; }
@@ -284,7 +287,7 @@ export async function findBooks(s, onStep) {
       for (const t of [...titles.slice(1, 3), ...short.slice(0, 1)]) { if (r.length >= 4) break; r = r.concat(await fromOpenLibrary(tidy(t), s.author)); }
       return r;
     }),
-    safe("wiki", () => fromWikipedia([...new Set([...titles.slice(0, 3), ...short.slice(0, 1)].map(t => t.replace(/[’`]/g, "'")))], names)),
+    safe("wiki", () => fromWikipedia([...new Set([...titles.slice(0, 3), ...short.slice(0, 1)].map(t => t.replace(/[’`]/g, "'")))], names, kin)),
     safe("apple", async () => {
       const sur = plain(String(s.author || "").split(",")[0]).split(" ").pop() || "";
       const r = await fromApple(main + " " + sur);
@@ -401,10 +404,11 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     const pub = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || "";
     const kind = novelSeries ? (def && def[2] !== "single" ? def[2] : "novel") : def ? def[2] : "single";
     const pages = vols.map(v => v.pages).filter(x => x > 40).sort((a, b) => a - b), mid = pages.length ? pages[pages.length >> 1] : null;
-    const size = sizeFor(kind, pub, key);
+    // (past the last volume of a finished series: a guide or a special, not part of the set)
+    const size = sizeFor(kind, pub, key), extra = v => key === "std" && !part && s && s.status === "FINISHED" && s.jp > 3 && !P && v.n > s.jp && v.n <= s.jp + 3 && !v.from;
     const fma = key === "kanzen" && names.includes("fullmetal alchemist");
     editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, kind === "single" && mid > 280 ? null : mid, key), price: listPriceFor(kind, pub, key),
-      vols: vols.map(v => { const o = {n: v.n}; if (v.isbn) o.isbn = v.isbn; if (v.img) o.img = v.img; if (v.date) o.date = v.date; else if (v.year) o.date = String(v.year); if (v.pages > 40) o.pages = v.pages; if (v.from) { o.from = v.from; o.to = v.to; } if (v.sub) o.sub = v.sub; if (v.pub && v.pub !== pub) o.pub = v.pub; return o; }),
+      vols: vols.map(v => { const o = {n: v.n}; if (extra(v)) o.skip = true; if (v.isbn) o.isbn = v.isbn; if (v.img) o.img = v.img; if (v.date) o.date = v.date; else if (v.year) o.date = String(v.year); if (v.pages > 40) o.pages = v.pages; if (v.from) { o.from = v.from; o.to = v.to; } if (v.sub) o.sub = v.sub; if (v.pub && v.pub !== pub) o.pub = v.pub; return o; }),
       digital: !vols.some(v => /[ow]/.test(v.src))});
   }
   const order = {novel: 0, single: 0, omnibus: 1, deluxe: 2, box: 3};
