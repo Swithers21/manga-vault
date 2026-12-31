@@ -7,8 +7,8 @@ import {weightOf, PER_PAGE, USUAL} from "./formats.js";
 import {OBJECTS} from "./objects.js";
 
 export const SIZES = {"80x202": {t: "Tall, wide", w: 80, h: 202, rows: 6}, "40x202": {t: "Tall, narrow", w: 40, h: 202, rows: 6}, "80x237": {t: "Tall, wide, with height extension", w: 80, h: 237, rows: 7}, "40x237": {t: "Tall, narrow, with height extension", w: 40, h: 237, rows: 7}, "80x106": {t: "Low, wide", w: 80, h: 106, rows: 3}, "40x106": {t: "Low, narrow", w: 40, h: 106, rows: 3}};
-export const FINISHES = {white: {t: "White", face: "#f3f2ee", in: "#e4e2dc", back: "#d9d7d0", edge: "#c9c6be"}, oak: {t: "Oak effect", face: "#c9a677", in: "#b8935f", back: "#a98553", edge: "#93713f"}, walnut: {t: "Brown walnut effect", face: "#7a5238", in: "#66432d", back: "#583926", edge: "#432a1b"},
-  darkoak: {t: "Dark-brown oak effect", face: "#4e382b", in: "#402d22", back: "#36261d", edge: "#271a13"}, black: {t: "Black oak effect", face: "#2f2c2b", in: "#262322", back: "#1e1c1b", edge: "#121110"},
+export const FINISHES = {white: {t: "White", face: "#f3f2ee", in: "#e4e2dc", back: "#d9d7d0", edge: "#c9c6be"}, oak: {t: "Oak effect", wood: 1, face: "#c9a677", in: "#b8935f", back: "#a98553", edge: "#93713f"}, walnut: {t: "Brown walnut effect", wood: 1, face: "#7a5238", in: "#66432d", back: "#583926", edge: "#432a1b"},
+  darkoak: {t: "Dark-brown oak effect", wood: 1, face: "#4e382b", in: "#402d22", back: "#36261d", edge: "#271a13"}, black: {t: "Black oak effect", wood: 1, face: "#2f2c2b", in: "#262322", back: "#1e1c1b", edge: "#121110"},
   red: {t: "Painted red", face: "#a83632", in: "#8f2c29", back: "#7c2522", edge: "#5e1a18"}, green: {t: "Painted green", face: "#3f6050", in: "#345144", back: "#2c463a", edge: "#1f342b"}, blue: {t: "Painted blue", face: "#3c5878", in: "#314a67", back: "#294058", edge: "#1d2f43"}, pink: {t: "Painted pink", face: "#e2a9b2", in: "#d1939d", back: "#c2838e", edge: "#a86a75"}};
 export const SIDE = 2, BOARD = 2, TOP = 2, PLINTH = 6.5, EXT = 35;
 const LOAD = {80: 30, 40: 14};

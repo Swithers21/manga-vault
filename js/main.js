@@ -73,4 +73,4 @@ keepPageStill();
 trackSpots();
 dress();
 render(html`<${App}/>`, document.getElementById("app"));
-if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => caches.open("mgv-rooms")).then(async c => { const r = rooms.theRoom(), t = rooms.timeNow(r); for (const u of [rooms.roomPic(r.id, t), rooms.roomLight(r.id, t)]) if (!await c.match(u)) await c.add(u); }).catch(() => {});   // (the room you're in, kept for when there's no connection)

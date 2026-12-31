@@ -1,6 +1,7 @@
 """The app in a real browser: adding by list and by search, the sets and what's missing, the bookcases and arranging them,
 real spines from a photo, value, buying, the picker, the rooms, backups, syncing two devices, and working offline.
 Run: python -m unittest discover -s tests"""
+import os
 import base64
 import io
 import json
@@ -261,6 +262,30 @@ class App(unittest.TestCase):
             v = p.evaluate("""() => { const g = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim(), c = mgv.spines.contrast; return [document.documentElement.dataset.room, c(g('--ink'), g('--bg')), c(g('--soft'), g('--panel')), c(g('--accent-text'), g('--panel')), c(g('--on-accent'), g('--accent'))]; }""")
             for x, need in zip(v[1:], (7, 4.5, 4.5, 4.2)):
                 self.assertGreaterEqual(round(x, 2), need, v)
+
+    def test_room_pictures(self):
+        p = self.open(PC)
+        urls = p.evaluate("""() => mgv.rooms.ROOMS.flatMap(r => (r.time === 'own' ? ['own'] : ['day', 'evening', 'night']).flatMap(t => [mgv.rooms.roomPic(r.id, t), mgv.rooms.roomPic(r.id, t, true), mgv.rooms.roomLight(r.id, t)])).concat(Object.values(mgv.rooms.MASKS).flat())""")
+        root = os.path.join(os.path.dirname(__file__), "..")
+        for u in urls:
+            self.assertTrue(os.path.exists(os.path.join(root, u.split("?")[0])), u)
+        self.assertGreater(len(urls), 90)
+
+    def test_longer_wall(self):
+        """With more bookcases the room's picture gets longer, with no gap in it and the bookcases in the middle."""
+        p = self.open(PC)
+        for deep, size in ((1, "80x202"), (1, "40x106")):
+            p.evaluate("([size]) => mgv.store.setSetting('unit', {size, inside: '3'})", [size])
+            p.wait_for_timeout(250)
+            r = p.evaluate("""() => { const s = document.querySelector('.scene'), k = parseFloat(getComputedStyle(s).getPropertyValue('--cm')), b = [...s.querySelectorAll('.photo .bit')].map(x => [x.offsetLeft / k, x.offsetWidth / k]), c = [...s.querySelectorAll('.case')].map(x => [x.offsetLeft / k, x.offsetWidth / k]); return {w: s.offsetWidth / k, b, c}; }""")
+            at = 0
+            for x, w in r["b"]:
+                self.assertAlmostEqual(x, at, delta=1)
+                at = x + w - 1 / 2.9
+            self.assertAlmostEqual(at, r["w"], delta=1.5)
+            left, right = r["c"][0][0], r["w"] - sum(r["c"][-1])
+            self.assertAlmostEqual(left, right, delta=1.5)
+            self.assertGreater(left, 360)   # (the furniture at both ends stays clear)
 
     def test_nothing_too_wide(self):
         for size in (PHONE, (360, 740), DUO, OPEN, PC):

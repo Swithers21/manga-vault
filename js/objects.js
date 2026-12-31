@@ -1,17 +1,18 @@
-// Things to put on a shelf between the books: how wide and tall they are (centimeters), and how they're drawn.
-const S = (w, h, body) => `<svg viewBox="0 0 ${w * 10} ${h * 10}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${body}</svg>`;
+// Things to put on a shelf between the books: how wide and tall they are (centimeters). Their pictures are made in 3D, in
+// tools/rooms/things.py.
+const O = (t, k, w, h) => ({t, w, h, svg: `<img src="things/${k}.webp" alt="" draggable="false">`});
 export const OBJECTS = {
-  cat: {t: "Sleeping cat", w: 22, h: 10, svg: S(22, 10, `<ellipse cx="112" cy="70" rx="88" ry="30" fill="#d98a3d"/><path d="M60 45q20-18 46-14M96 42q18-14 44-8M132 46q16-8 34 0" stroke="#b96a24" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="48" cy="62" r="29" fill="#e39a4d"/><path d="M26 44l2-24 20 13zM62 34l18-14 1 26z" fill="#e39a4d"/><path d="M32 64q7 6 13 0M54 64q7 6 13 0M46 73l4 3 4-3" stroke="#5c3411" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M190 74q26 22-12 24H70q-16-2-6-12h100" fill="#d98a3d"/>`)},
-  plant: {t: "Trailing plant", w: 13, h: 17, svg: S(13, 17, `<path d="M36 118h58l-7 50H43z" fill="#e8e3d8"/><path d="M34 112h62v12H34z" fill="#d3ccbd"/><g fill="#4f7f4a"><path d="M64 114C40 90 20 92 8 70c26-4 44 10 56 34z"/><path d="M66 114c2-36 22-60 46-66 2 30-14 54-46 66z"/><path d="M62 114C50 78 46 44 60 14c20 24 20 66 6 100z"/></g><g fill="#6d9f5e"><path d="M64 114C54 84 34 66 22 38c26 4 44 34 46 74z"/><path d="M66 116c18-26 36-28 56-22-10 20-32 28-56 22z"/></g>`)},
-  cactus: {t: "Little cactus", w: 8, h: 11, svg: S(8, 11, `<path d="M18 76h44l-5 34H23z" fill="#c4603c"/><rect x="15" y="70" width="50" height="10" rx="2" fill="#d87650"/><rect x="28" y="14" width="24" height="58" rx="12" fill="#5d8f5c"/><path d="M28 48q-14 0-13-20M52 42q14 0 13-18" stroke="#5d8f5c" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="40" cy="14" r="6" fill="#e78fa6"/>`)},
-  lantern: {t: "Paper lantern", w: 10, h: 15, svg: S(10, 15, `<rect x="34" y="8" width="32" height="8" rx="2" fill="#2a2320"/><rect x="34" y="136" width="32" height="10" rx="2" fill="#2a2320"/><ellipse cx="50" cy="76" rx="42" ry="60" fill="#e4573d"/><path d="M12 52h76M8 76h84M12 100h76M24 32h52M24 120h52" stroke="#b83e28" stroke-width="3"/><ellipse cx="50" cy="76" rx="18" ry="54" fill="#ffd9a0" opacity=".45"/>`)},
-  photo: {t: "Framed picture", w: 13, h: 16, svg: S(13, 16, `<rect x="6" y="6" width="118" height="152" rx="3" fill="#2e2a28"/><rect x="18" y="18" width="94" height="128" fill="#f3efe6"/><rect x="28" y="30" width="74" height="104" fill="#8cb7cf"/><path d="M28 134V98l24-26 20 22 12-10 18 18v32z" fill="#3f6b5a"/><circle cx="82" cy="52" r="10" fill="#fff3c9"/>`)},
-  globe: {t: "Globe", w: 15, h: 20, svg: S(15, 20, `<path d="M40 188h70l-8-10H48z" fill="#6b4627"/><path d="M75 150v30" stroke="#c39a4f" stroke-width="7"/><path d="M128 36a72 72 0 1 1-92 108" stroke="#c39a4f" stroke-width="6" fill="none"/><circle cx="75" cy="84" r="58" fill="#5f9bb5"/><path d="M42 50q22-14 40 2 4 16-14 22-6 20-20 12-14-18-6-36zM84 90q24-8 36 6-4 28-26 34-16-18-10-40z" fill="#c9b877"/>`)},
-  mug: {t: "Coffee mug", w: 10, h: 9, svg: S(10, 9, `<path d="M70 34q24-4 24 18t-26 20" stroke="#35506e" stroke-width="9" fill="none"/><path d="M10 22h64v52q0 14-14 14H24q-14 0-14-14z" fill="#466a90"/><rect x="10" y="22" width="64" height="9" fill="#5b82ab"/><path d="M28 14q-6-6 0-12M46 14q-6-6 0-12" stroke="#cfd6dc" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>`)},
-  capsule: {t: "Capsule toy", w: 7, h: 7, svg: S(7, 7, `<path d="M4 36a31 31 0 0 1 62 0z" fill="#dfeef4" opacity=".85"/><path d="M4 36a31 31 0 0 0 62 0z" fill="#e0b13a"/><circle cx="35" cy="26" r="11" fill="#d9576b"/><rect x="3" y="33" width="64" height="6" rx="3" fill="#b58a22"/>`)},
-  daruma: {t: "Daruma", w: 10, h: 11, svg: S(10, 11, `<path d="M50 6c34 0 44 30 44 56s-14 46-44 46S6 88 6 62 16 6 50 6z" fill="#c9302c"/><ellipse cx="50" cy="48" rx="30" ry="24" fill="#f5e4cf"/><circle cx="38" cy="46" r="8" fill="#fff"/><circle cx="62" cy="46" r="8" fill="#fff"/><circle cx="38" cy="46" r="4" fill="#1d1a19"/><path d="M26 34q10-10 20-2M54 32q10-8 20 2M42 62q8 5 16 0" stroke="#1d1a19" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M34 86q16 12 32 0" stroke="#e8b84a" stroke-width="5" fill="none"/>`)},
-  bookend: {t: "Bookend", w: 7, h: 14, svg: S(7, 14, `<path d="M8 10h12v118H8z" fill="#3b3f45"/><path d="M8 124h56v12H8z" fill="#2b2e33"/><path d="M20 124q0-50 38 0z" fill="#51565d"/>`)},
-  candle: {t: "Candle", w: 7, h: 12, svg: S(7, 12, `<circle cx="35" cy="26" r="24" fill="#ffd98a" opacity=".35"/><path d="M35 10q10 14 0 22-10-8 0-22z" fill="#ffb545"/><rect x="18" y="34" width="34" height="70" rx="3" fill="#efe6d3"/><path d="M18 44q6 16 10 0v-10H18z" fill="#fbf5e6"/><path d="M8 102h54l-6 14H14z" fill="#a5793a"/>`)},
-  clock: {t: "Alarm clock", w: 12, h: 13, svg: S(12, 13, `<circle cx="32" cy="22" r="14" fill="#c84c42"/><circle cx="88" cy="22" r="14" fill="#c84c42"/><path d="M26 118l12-16M94 118l-12-16" stroke="#8f322b" stroke-width="8" stroke-linecap="round"/><circle cx="60" cy="70" r="46" fill="#d95d51"/><circle cx="60" cy="70" r="36" fill="#fbf7ee"/><path d="M60 70V46M60 70l16 9" stroke="#2c2726" stroke-width="5" stroke-linecap="round"/>`)},
-  robot: {t: "Toy robot", w: 11, h: 18, svg: S(11, 18, `<rect x="38" y="4" width="4" height="16" fill="#6f7a84"/><circle cx="40" cy="6" r="6" fill="#e2574c"/><rect x="26" y="20" width="58" height="42" rx="6" fill="#8fa3b1"/><circle cx="44" cy="40" r="7" fill="#ffe27a"/><circle cx="66" cy="40" r="7" fill="#ffe27a"/><rect x="18" y="66" width="74" height="62" rx="5" fill="#a9bbc7"/><rect x="32" y="80" width="46" height="22" rx="3" fill="#3f5563"/><path d="M36 92h10l6-8 8 14 6-6h8" stroke="#7fe0b5" stroke-width="3" fill="none"/><rect x="4" y="70" width="12" height="42" rx="6" fill="#8fa3b1"/><rect x="94" y="70" width="12" height="42" rx="6" fill="#8fa3b1"/><rect x="28" y="130" width="20" height="46" rx="3" fill="#8fa3b1"/><rect x="62" y="130" width="20" height="46" rx="3" fill="#8fa3b1"/>`)}
+  cat: O("Sleeping cat", "cat", 22, 10),
+  plant: O("Trailing plant", "plant", 16, 18),
+  cactus: O("Little cactus", "cactus", 9, 13),
+  lantern: O("Paper lantern", "lantern", 11, 16),
+  photo: O("Framed print", "photo", 13, 16),
+  globe: O("Globe", "globe", 16, 20),
+  mug: O("Coffee mug", "mug", 11, 9.5),
+  capsule: O("Capsule toy", "capsule", 7, 7),
+  daruma: O("Daruma", "daruma", 10, 11),
+  bookend: O("Bookend", "bookend", 8, 14),
+  candle: O("Candle", "candle", 8, 11),
+  clock: O("Alarm clock", "clock", 12, 14),
+  robot: O("Toy robot", "robot", 12, 18)
 };

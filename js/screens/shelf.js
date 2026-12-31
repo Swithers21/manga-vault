@@ -2,8 +2,8 @@
 import {html, useState, useEffect, useRef, useLayoutEffect, useMemo, Icon, plural, Sheet, Seg, toast, Switch, Stepper} from "../ui.js";
 import {db, useDb, put, remove, setSetting} from "../store.js";
 import {bookcases, room as roomLeft, unit, arrangement, asRecords, ORDERS, SIZES, FINISHES, innerWidth, widthOf, kgOf, loadOf, sizeOf, tallest, evenRows, maxRows, parts, placeNew, arrange as layOut, setsInOrder, BOARD, rowsOf, usualFull} from "../shelves.js";
-import {Scene, CEILING, FLOOR} from "../scene.js";
-import {theRoom, roomNow} from "../rooms.js";
+import {Scene, TALL, ROOM} from "../scene.js";
+import {theRoom} from "../rooms.js";
 import {OBJECTS} from "../objects.js";
 import {wallPhoto} from "../wallpaper.js";
 import {whole, seriesOf, KINDS, kindsOf, isSide, edOf} from "../books.js";
@@ -11,7 +11,7 @@ import {BookSheet} from "./book.js";
 import {plain} from "../lookup.js";
 import {go} from "../nav.js";
 
-const KEEP = "mgv.shelfSpot", MIN = 2.2, MAX = 30;
+const KEEP = "mgv.shelfSpot", MAX = 30;
 const spot = () => { try { return JSON.parse(sessionStorage.getItem(KEEP) || "null"); } catch (e) { return null; } };
 const PEG = 3.2;
 
@@ -28,23 +28,26 @@ export function ShelfScreen() {
     return {cases: layOut(sets, {size: u.size, deep: 1, rows: rowsOf(u)}).map((c, i) => Object.assign(c, {id: "some" + i, name: "", size: u.size, finish: u.finish, doors: false, deep: 1})), pile: [], own: false};
   }, [all, show]);
   const cases = view.cases, theR = theRoom();
+  // the bookcases in the middle of the screen, the floor just showing
+  const toMiddle = () => { const el = stage.current, n = sc.current, all0 = [...el.querySelectorAll(".case")], a = all0[0], z = all0[all0.length - 1]; if (!a) return; const w = z.offsetLeft + z.offsetWidth - a.offsetLeft; el.scrollLeft = w > el.clientWidth ? a.offsetLeft - 10 : a.offsetLeft + w / 2 - el.clientWidth / 2; el.scrollTop = a.offsetTop + a.offsetHeight + 24 * n - el.clientHeight; };
   // ---------- stepping closer and back ----------
   const setScale = (n, px, py) => {
     const el = stage.current, was = sc.current;
-    n = Math.max(MIN, Math.min(MAX, n));
+    n = Math.max(el ? back0(el) : 1, Math.min(MAX, n));
     if (!el || Math.abs(n - was) < 0.01) return;
     if (px == null) { px = el.clientWidth / 2; py = el.clientHeight / 2; }
     hold.current = {x: (el.scrollLeft + px) / was, y: (el.scrollTop + py) / was, px, py};
     sc.current = n;
     setScaleRaw(n);
   };
-  const fitCase = el => Math.min(el.clientWidth / 87, el.clientHeight / 218);
+  // (the whole picture, top to bottom, and never narrower than the screen; on a phone it opens nearer, on the bookcases)
+  const back0 = el => Math.max(el.clientHeight / TALL, el.clientWidth / ROOM), open0 = el => el.clientWidth > 700 ? Math.max(back0(el), Math.min(el.clientHeight / 330, el.clientWidth / 230)) : Math.max(back0(el), el.clientWidth / 225);
   useLayoutEffect(() => {
-    const el = stage.current, was = spot(), s = was && was.room === roomNow().id ? was : null, wide = el.clientWidth > 700;
-    sc.current = s ? s.scale : Math.max(MIN, wide ? el.clientHeight / 252 : fitCase(el));
+    const el = stage.current, was = spot(), s = was && was.v === 2 ? was : null;
+    sc.current = s ? Math.max(back0(el), s.scale) : open0(el);
     hold.current = s ? {raw: [s.x, s.y]} : {first: true};
     setScaleRaw(sc.current);
-    const save = () => { try { sessionStorage.setItem(KEEP, JSON.stringify({room: roomNow().id, scale: sc.current, x: el.scrollLeft, y: el.scrollTop})); } catch (e) { /* (off) */ } };
+    const save = () => { try { sessionStorage.setItem(KEEP, JSON.stringify({v: 2, scale: sc.current, x: el.scrollLeft, y: el.scrollTop})); } catch (e) { /* (off) */ } };
     el.addEventListener("scroll", save, {passive: true});
     return () => { save(); el.removeEventListener("scroll", save); };
   }, []);
@@ -52,13 +55,10 @@ export function ShelfScreen() {
     const el = stage.current, h = hold.current;
     if (!scale || !h) return;
     if (h.raw) { el.scrollLeft = h.raw[0]; el.scrollTop = h.raw[1]; }
-    else if (h.first) { const c = el.querySelector(".case"); el.scrollTop = c ? c.offsetTop - 12 * scale : el.scrollHeight; if (c) el.scrollLeft = c.offsetLeft - Math.max(8, Math.min(170 * scale, (el.clientWidth - 162 * scale) / 2)); }
+    else if (h.first) toMiddle();
     else { el.scrollLeft = h.x * scale - h.px; el.scrollTop = h.y * scale - h.py; }
     hold.current = null;
   }, [scale]);
-  // (another room: its furniture is wider or narrower, so back to the first bookcase)
-  const inRoom = useRef(theR.id);
-  useLayoutEffect(() => { if (inRoom.current === theR.id) return; inRoom.current = theR.id; const el = stage.current, c = el.querySelector(".case"); if (c) el.scrollLeft = c.offsetLeft - Math.max(8, (el.clientWidth - c.offsetWidth) / 2); }, [theR.id]);
   useEffect(() => {
     const el = stage.current;
     let d0 = 0, s0 = 0, raf = 0;
@@ -197,7 +197,7 @@ export function ShelfScreen() {
       ${scale ? html`<${Scene} cases=${cases} scale=${scale} press=${press} pickedKeys=${held.length ? new Set(held) : null} arrange=${moving} onSpot=${onSpot} sides=${sides} flip=${k => setSides(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })} shelfTools=${shelfTools} room=${theR} wallPhoto=${theR.id === "own" ? wallPhoto() : null}/>` : null}
       </div>
     ${!db.books.length ? html`<div class="welcome"><h2>Put your first manga on it</h2><p>Paste a list like “One Piece 1–40, Berserk Deluxe 1–6”, search for a series, or scan the barcodes.</p><div><a class="btn main" href="#/add/list">Paste a list</a><a class="btn" href="#/add">Search</a></div></div>` : null}
-    <div class="zoom" role="group" aria-label="Step closer or back"><button type="button" class="round" aria-label="Step back" onClick=${() => setScale(sc.current / 1.45)}><${Icon} name="minus"/></button><button type="button" class="fit" onClick=${() => sc.current < 6.5 && closest() ? goTo(closest(), true) : setScale(sc.current < 6.5 ? near() : stage.current.clientWidth > 700 ? stage.current.clientHeight / 252 : fitCase(stage.current))}>${scale < 6.5 ? "Up close" : "Whole room"}</button><button type="button" class="round" aria-label="Step closer" onClick=${() => setScale(sc.current * 1.45)}><${Icon} name="plus"/></button></div>
+    <div class="zoom" role="group" aria-label="Step closer or back"><button type="button" class="round" aria-label="Step back" onClick=${() => setScale(sc.current / 1.45)}><${Icon} name="minus"/></button><button type="button" class="fit" onClick=${() => sc.current < 6.5 && closest() ? goTo(closest(), true) : setScale(sc.current < 6.5 ? near() : back0(stage.current))}>${scale < 6.5 ? "Up close" : "Whole room"}</button><button type="button" class="round" aria-label="Step closer" onClick=${() => setScale(sc.current * 1.45)}><${Icon} name="plus"/></button></div>
     ${show !== "all" && !mode ? html`<div class="showing">Showing ${show === "side" ? "side stories" : show === "unread" ? "what you haven't read" : KINDS[show].many.toLowerCase()}<button type="button" onClick=${() => setShow("all")}>Show everything</button></div>` : null}
     ${moving ? html`<div class="mover"><p>${held.length ? html`<b>${plural(held.length, held[0].startsWith("obj:") ? "thing" : "book")} in hand.</b> Tap where ${held.length === 1 ? "it goes" : "they go"}.` : "Tap a book to pick it up, or drag it."}</p>
       <${Seg} small label="Move" options=${[["set", "Whole set"], ["one", "One book"]]} value=${each} onPick=${k => { setEach(k); setHeld([]); }}/>
