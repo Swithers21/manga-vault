@@ -69,10 +69,13 @@ export const EDITIONS = [
 const EDITION = Object.fromEntries(EDITIONS.map(e => [e[0], e]));
 export const editionName = k => (EDITION[k] || [])[1] || (k === "novel" ? "Light novel" : "Volumes");
 const NOVEL = /\b(?:light novels?|novels?)\b/;
-// Series whose English books are split up under more than one name: [the rest of the name, what to call that part]
-const PARTS = {"yu gi oh": [["duelist", "Yu-Gi-Oh! Duelist"], ["millennium world", "Yu-Gi-Oh! Millennium World"]], "dragon ball": [["z", "Dragon Ball Z"]],
-  "sailor moon": [["pretty guardian", "Pretty Guardian"]]};
-export const partName = (names, part) => { for (const n of names) for (const [k, t] of PARTS[n] || []) if (k === part) return t; return part; };
+// Series whose English books came out under more than one name: how many volumes the first name covers, then each other
+// name: [as said after the series' name, what to call it, which of the Japanese volumes it covers]
+const PARTS = {"yu gi oh": {own: "Yu-Gi-Oh!", upTo: 7, more: [["duelist", "Yu-Gi-Oh! Duelist", 8, 31], ["millennium world", "Yu-Gi-Oh! Millennium World", 32, 38]]},
+  "dragon ball": {own: "Dragon Ball", upTo: 16, more: [["z", "Dragon Ball Z", 17, 42]]},
+  "sailor moon": {own: "Sailor Moon (first English release)", upTo: 18, more: [], front: [["pretty guardian", "Pretty Guardian Sailor Moon"]]}};
+const partsOf = names => { for (const n of names) if (PARTS[n]) return PARTS[n]; return null; };
+export const partName = (names, part) => { const P = partsOf(names); const f = P && [...P.more, ...(P.front || [])].find(x => x[0] === part); return f ? f[1] : part; };
 const ROMAN = /^(x{0,3})(ix|iv|v?i{0,3})(?=\s|$)/;
 const roman = s => { const v = {i: 1, v: 5, x: 10}; let t = 0; for (let i = 0; i < s.length; i++) t += v[s[i]] < (v[s[i + 1]] || 0) ? -v[s[i]] : v[s[i]]; return t; };
 const JUNK = /\b(?:notebook|journal|coloring|colouring|calendar|poster|sticker|workbook|puzzle|quotes|unofficial|sketchbook|planner|composition|ebook collection|books? collection|collection set|sampler|free preview|chapter \d+ only|trivia|cosplay|postcards?|crossword|for fans|composition)\b/;
@@ -86,11 +89,13 @@ export function readTitle(raw, names) {
   let rest = null, part = null;
   for (const n of names) if (t === n || t.startsWith(n + " ") || /[\u3040-\u9fff]/.test(n) && t.startsWith(n)) {
     rest = t.slice(n.length).trim();
-    for (const [k] of PARTS[n] || []) if (rest === k || rest.startsWith(k + " ")) { part = k; rest = rest.slice(k.length).trim(); break; }
+    for (const [k] of PARTS[n] ? PARTS[n].more : []) if (rest === k || rest.startsWith(k + " ")) { part = k; rest = rest.slice(k.length).trim(); break; }
     const r = /[\u3040-\u9fff]/.test(n) && ROMAN.exec(rest);
     if (r && r[0]) rest = roman(r[0]) + rest.slice(r[0].length);
     break;
   }
+  const P = partsOf(names);
+  if (rest == null && P) for (const [k] of P.front || []) if (t.startsWith(k + " ")) { const r = readTitle(t.slice(k.length + 1), names); return r && !r.other ? Object.assign(r, {part: k}) : r; }
   if (rest == null && t.startsWith("the ")) return readTitle(t.slice(4), names);
   if (rest == null) return null;
   if (GUIDE.test(rest)) return {other: "guide"};
@@ -160,6 +165,7 @@ export async function seriesInfo(al) {
   const d = await ani("query($id:Int){Media(id:$id){" + MEDIA + " description(asHtml:false) staff(sort:RELEVANCE,perPage:6){edges{role node{name{full}}}} relations{edges{relationType(version:2) node{id type format status title{romaji english} isAdult coverImage{large color}}}}}}", {id: +al});
   const m = d.Media, s = shape(m);
   const made = m.staff.edges.filter(e => /story|art|original|author|creator|illustration/i.test(e.role) && !/assist|translat|letter|touch|edit/i.test(e.role));
+  made.sort((a, b) => (/story|original|author/i.test(b.role) ? 1 : 0) - (/story|original|author/i.test(a.role) ? 1 : 0));
   s.author = [...new Set((made.length ? made : m.staff.edges.slice(0, 1)).map(e => e.node.name.full))].slice(0, 3).join(", ");
   s.about = String(m.description || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/\n{2,}/g, "\n").replace(/\(Source:[^)]*\)/i, "").trim();
   s.related = m.relations.edges.filter(e => e.node.type === "MANGA" && !e.node.isAdult && REL[e.relationType])
@@ -260,7 +266,8 @@ export async function findBooks(s, onStep) {
   // (not when that's the name of the series this one comes from: "Attack on Titan" for "Attack on Titan: No Regrets")
   const kin = new Set((s.related || []).map(r => plain(r.title)));
   const short = titles.map(t => t.split(/\s*[:~]\s+|\s+[-–—]\s+/)[0]).filter((t, i) => t !== titles[i] && plain(t).length >= 6 && !kin.has(plain(t)));
-  const names = [...new Set([...titles, ...short, s.native].filter(Boolean).map(plain))].sort((a, b) => b.length - a.length);
+  const names0 = [...new Set([...titles, ...short, s.native].filter(Boolean).map(plain))], P = partsOf(names0);
+  const names = names0.filter(n => !P || ![...P.more, ...(P.front || [])].some(x => plain(x[1]) === n)).sort((a, b) => b.length - a.length);
   const main = titles[0], say = onStep || (() => {});
   const asked = {};
   const safe = async (k, f) => { try { const r = await f(); asked[k] = r.length; say(k, r.length); return r; } catch (e) { asked[k] = e.message || "failed"; say(k, null); return []; } };
@@ -273,14 +280,21 @@ export async function findBooks(s, onStep) {
       return r;
     }),
     safe("wiki", () => fromWikipedia([...new Set([...titles.slice(0, 3), ...short.slice(0, 1)].map(t => t.replace(/[’`]/g, "'")))], names)),
-    safe("apple", () => fromApple(main + " " + (plain(String(s.author || "").split(",")[0]).split(" ").pop() || "")))
+    safe("apple", async () => {
+      const sur = plain(String(s.author || "").split(",")[0]).split(" ").pop() || "";
+      const r = await fromApple(main + " " + sur);
+      return r.length > 2 || !sur ? r : fromApple(main);
+    })
   ]);
   if (!ol.length && !wiki.length && !apple.length && [asked.ol, asked.wiki, asked.apple].every(x => typeof x === "string")) { const e = new Error("The book lists can't be reached right now."); e.offline = true; throw e; }
   return Object.assign(assemble({ol, wiki, apple}, names, novelSeries, s), {asked});
 }
 export function assemble({ol, wiki, apple}, names, novelSeries, s) {
   const eds = new Map(), spin = new Map(), guides = [];
+  const P = partsOf(names);
   const at = (key, n) => {
+    // (a volume counted the Japanese way: which English series it's in)
+    if (P && key === "std" && n > P.upTo) { const m = P.more.find(x => n >= x[2] && n <= x[3]); if (m) { key = "part:" + m[0]; n -= m[2] - 1; } }
     if (!eds.has(key)) eds.set(key, new Map());
     const m = eds.get(key);
     if (!m.has(n)) m.set(n, {n, isbn: "", img: null, date: null, pages: null, pub: "", src: ""});
@@ -313,21 +327,25 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     if (r.extra && r.extra.length > 2 && key === "box") v.sub = r.extra;
     v.src += "o";
   }
+  // (a list by Japanese volume, where two or three share one English book: counted by the English book)
+  const shared = wiki.filter(w => !w.ed && w.isbn && w.novel === !!novelSeries), books = [...new Set(shared.map(w => w.isbn))];
+  if (shared.length > 3 && books.length < shared.length * 0.7) { wiki = wiki.filter(w => !shared.includes(w) && (w.isbn || w.ed)).concat(books.map((isbn, i) => { const g = shared.filter(w => w.isbn === isbn); return Object.assign({}, g[0], {n: i + 1, from: g[0].n, to: g[g.length - 1].n}); })); eds.delete("std"); }
   for (const w of wiki) {
     if (w.novel !== !!novelSeries && (w.novel || saysNovel || wiki.some(x => x.novel))) continue;
     const v = at(w.ed || "std", w.n);
     if (w.isbn) { v.isbn = w.isbn; v.pub = publisherOf(w.isbn) || v.pub; }
     if (w.date) v.date = w.date;
+    if (w.from) { v.from = w.from; v.to = w.to; }
     v.src += "w";
   }
   const top = {};
   for (const [k, m] of eds) top[k] = Math.max(0, ...[...m.values()].map(v => v.n));
-  const by = plain(String((s && s.author) || "").split(",")[0]).split(" ").filter(x => x.length > 2);
+  const by = String((s && s.author) || "").split(",").map(a => plain(a).split(" ").pop()).filter(x => x.length > 1);
   A.sort((a, b) => (a[1].n || 0) - (b[1].n || 0));
   for (const [b, r] of A) {
     if (r.other || r.ed && r.ed !== "color" && !eds.has(r.ed) || !mineIs(r)) continue;
     // (the same name by somebody else, or another language's edition)
-    if (by.length && !plain(b.by).includes(by[by.length - 1]) || /\b(?:tome|t\d\d|band|tomo|vol \d+ de)\b/.test(plain(b.title))) continue;
+    if (by.length && !by.some(x => plain(b.by).split(" ").includes(x)) || /\b(?:tome|t\d\d|band|tomo|vol \d+ de)\b/.test(plain(b.title))) continue;
     const key = r.part ? "part:" + r.part + (r.ed ? "+" + r.ed : "") : r.ed || "std", n = r.n == null ? 1 : r.n;
     if (r.n == null && numbered[""]) continue;
     const have = eds.has(key) && eds.get(key).has(n);
@@ -345,6 +363,15 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
   if (eds.has("3in1") && eds.has("omnibus")) {
     const a = eds.get("3in1"), b = eds.get("omnibus"), into = a.size >= b.size ? "3in1" : "omnibus", from = into === "3in1" ? b : a, spans = [...a.values(), ...b.values()].filter(v => v.from);
     if (spans.every(v => v.to - v.from === 2)) { for (const [n, v] of from) if (!eds.get(into).has(n)) eds.get(into).set(n, v); eds.delete(into === "3in1" ? "omnibus" : "3in1"); }
+  }
+  // (the same books under two headings, by their ISBNs, or Death Note's two-in-ones: its Black Edition)
+  for (const k of ["omnibus", "3in1"]) for (const into of ["std", "black"]) {
+    if (!eds.has(k) || !eds.has(into)) continue;
+    const a = [...eds.get(k).values()], have = new Set([...eds.get(into).values()].map(v => v.isbn).filter(Boolean));
+    if (into === "black" ? a.every(v => v.weak && v.to - v.from === 1) : a.filter(v => have.has(v.isbn)).length >= a.length / 2) {
+      for (const [n, v] of eds.get(k)) { const o = eds.get(into).get(n); if (!o && into === "black") eds.get(into).set(n, v); else if (o && !o.img) o.img = v.img; }
+      eds.delete(k);
+    }
   }
   for (const [k, m] of [...eds]) {
     const vs = [...m.values()];
@@ -370,7 +397,7 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
     const pages = vols.map(v => v.pages).filter(x => x > 40).sort((a, b) => a - b), mid = pages.length ? pages[pages.length >> 1] : null;
     const size = sizeFor(kind, pub, key);
     const fma = key === "kanzen" && names.includes("fullmetal alchemist");
-    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, mid, key), price: listPriceFor(kind, pub, key),
+    editions.push({id: fma ? "fullmetal" : id, name: (part ? partName(names, part[1]) + (def ? ", " : "") : "") + (def ? (fma ? "Fullmetal Edition" : def[1]) : part ? "" : novelSeries ? "Light novel" : P ? P.own : "Volumes"), kind, pub, h: size.h, d: size.d, t: thicknessFor(kind, mid, key), price: listPriceFor(kind, pub, key),
       vols: vols.map(v => { const o = {n: v.n}; if (v.isbn) o.isbn = v.isbn; if (v.img) o.img = v.img; if (v.date) o.date = v.date; else if (v.year) o.date = String(v.year); if (v.pages > 40) o.pages = v.pages; if (v.from) { o.from = v.from; o.to = v.to; } if (v.sub) o.sub = v.sub; if (v.pub && v.pub !== pub) o.pub = v.pub; return o; }),
       digital: !vols.some(v => /[ow]/.test(v.src))});
   }
