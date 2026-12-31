@@ -1,0 +1,269 @@
+"""The app in a real browser: adding by list and by search, the sets and what's missing, the bookcases and arranging them,
+real spines from a photo, value, buying, the picker, the rooms, backups, syncing two devices, and working offline.
+Run: python -m unittest discover -s tests"""
+import base64
+import io
+import json
+import re
+import unittest
+from urllib.parse import parse_qs, urlparse
+
+from PIL import Image, ImageDraw
+from playwright.sync_api import sync_playwright
+
+from helpers import LIST, launch, site, stand_in
+
+PHONE, DUO, OPEN, PC = (393, 852), (461, 957), (957, 922), (1440, 900)
+
+
+class App(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.url, cls.stop = site()
+        cls.pw = sync_playwright().start()
+        cls.browser = launch(cls.pw)
+        p = cls.page(cls)
+        p.evaluate("location.hash = '#/add/list'")
+        p.fill("textarea", LIST)
+        p.click("text=Find them")
+        p.click(".match ~ .acts .main")
+        p.wait_for_selector(".done", timeout=30000)
+        cls.saved = p.evaluate("mgv.backup.backupNow()")
+        p.context.close()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.stop()
+
+    def page(self, size=PC, start=None, down=(), helper=False):
+        c = self.browser.new_context(viewport={"width": size[0], "height": size[1]}, service_workers="allow" if helper else "block", reduced_motion="reduce", has_touch=size[0] < 1000)
+        if not helper:
+            stand_in(c, down)
+        p = c.new_page()
+        p.errors = []
+        p.on("pageerror", lambda e: p.errors.append(str(e)))
+        p.goto(self.url)
+        p.wait_for_function("window.mgv && mgv.store.db.loaded", timeout=20000)
+        if start:
+            p.evaluate("o => mgv.backup.takeBackup(o)", start)
+        return p
+
+    def open(self, size=PC, hash="#/shelf", start=True, **k):
+        p = self.page(size, self.saved if start is True else start, **k)
+        self.addCleanup(p.context.close)
+        self.addCleanup(lambda: self.assertEqual(p.errors, []))
+        p.evaluate("h => { location.hash = h; }", hash)
+        p.wait_for_timeout(350)
+        return p
+
+    # ---------- adding ----------
+    def test_list_added(self):
+        db = {s["id"]: s for s in self.saved["stores"]["series"]}
+        books = self.saved["stores"]["books"]
+        self.assertEqual(len(db), 8)
+        self.assertEqual(len(books), 14 + 5 + 2 + 22 + 3 + 12 + 5 + 1)
+        self.assertEqual({b["ed"] for b in books if b["sid"] == "a105"}, {"deluxe"})
+        self.assertEqual(sorted(b["n"] for b in books if b["sid"] == "a104"), [1, 2, 3, 4, 6])
+        self.assertIn("a103", db)   # (the light novel, not the manga of the same name)
+        self.assertIn("a106", db)   # (spelled wrong in the list)
+
+    def test_search_and_add(self):
+        p = self.open(PHONE, "#/add", start=False)
+        p.fill("input[type=search]", "harbor")
+        p.click(".tile:has-text('Low Tide')")
+        p.wait_for_selector(".pips")
+        p.fill(".sheet input", "1-2")
+        p.click("text=Put 2 volumes on my shelf")
+        self.assertEqual(p.evaluate("mgv.store.db.books.map(b => b.id)"), ["a102/std/1", "a102/std/2"])
+
+    def test_lists_unreachable(self):
+        p = self.open(PHONE, "#/add", start=False, down=("anilist",))
+        p.fill("input[type=search]", "harbor")
+        p.wait_for_selector("text=can't be reached", timeout=15000)
+
+    # ---------- sets ----------
+    def test_missing(self):
+        p = self.open(PC, "#/series/a106")
+        self.assertEqual(p.inner_text(".needs .need-list"), "23–31")
+        p.click(".vol >> nth=22 >> .vol-b")
+        self.assertEqual(p.inner_text(".needs .need-list"), "24–31")
+        p.click(".toast button")
+        self.assertEqual(p.inner_text(".needs .need-list"), "23–31")
+
+    def test_sort_and_filter(self):
+        p = self.open(PC, "#/series")
+        titles = lambda: p.eval_on_selector_all(".tile-t", "l => l.map(x => x.textContent)")
+        self.assertEqual(titles()[0], "Harbor Lights")
+        p.select_option("[aria-label='Sort by']", "have")
+        self.assertEqual(titles()[0], "Paper Tigers")
+        p.click("text=Filter")
+        p.click(".sheet >> text=Light novels")
+        p.click(".sheet >> text=/^Show 1 series/")
+        self.assertEqual(titles(), ["Harbor Lights"])
+
+    def test_quantity_value_and_printing(self):
+        p = self.open(PC, "#/series/a105")
+        p.click(".eds >> text=Deluxe Edition")
+        p.click(".vol >> nth=0 >> .vol-b")
+        p.click(".sheet [aria-label='One more']")
+        p.click(".sheet >> text=First printing")
+        p.fill(".sheet .two label:nth-child(2) input", "80")
+        p.keyboard.press("Tab")
+        b = p.evaluate("mgv.store.db.books.find(b => b.id === 'a105/deluxe/1')")
+        self.assertEqual((b["qty"], b["val"], b["print"]), (2, 80, "first"))
+        self.assertEqual(p.evaluate("mgv.books.totalOf(mgv.store.db.books.find(b => b.id === 'a105/deluxe/1'))"), 160)
+
+    # ---------- the bookcases ----------
+    def test_every_book_fits(self):
+        p = self.open()
+        for size in ("80x202", "40x202", "80x237", "40x237", "80x106", "40x106"):
+            for deep in (1, 2):
+                r = p.evaluate("""([size, deep]) => { mgv.store.setSetting('unit', {size, deep, rows: 0, finish: '', doors: false}); const S = mgv.shelves, {cases} = S.bookcases(), on = cases.flatMap(c => c.rows.flatMap(r => [...r.front, ...r.back]));
+                  return {n: on.length, once: new Set(on).size, wide: cases.every(c => c.rows.every(r => S.widthOf(r.front) <= S.innerWidth(size) + .02 && S.widthOf(r.back) <= S.innerWidth(size) + .02)), tall: cases.every(c => c.rows.every(r => S.tallest([...r.front, ...r.back]) <= r.h + .01)),
+                    sum: cases.map(c => c.rows.reduce((t, r) => t + r.h, 0) + (c.rows.length - 1) * 2), clear: S.parts(size).reduce((t, x) => t + x, 0) + (S.parts(size).length - 1) * 2}; }""", [size, deep])
+                self.assertEqual((r["n"], r["once"]), (64, 64), (size, deep))
+                self.assertTrue(r["wide"] and r["tall"], (size, deep, r))
+                for s in r["sum"]:
+                    self.assertAlmostEqual(s, r["clear"], delta=0.1, msg=str((size, deep)))
+
+    def test_billy_rows(self):
+        p = self.open()
+        self.assertEqual([round(h, 1) for h in p.evaluate("mgv.shelves.evenRows('80x202', 6)")], [30.2] * 6)
+        self.assertGreater(min(p.evaluate("mgv.shelves.evenRows('80x202', 8)")), 19.4)   # (eight rows of ordinary manga)
+
+    def test_move_a_set_by_hand(self):
+        p = self.open()
+        p.click("[aria-label='Arrange the shelves']")
+        p.click("text=I'll arrange it")
+        p.click(".zoom .fit")
+        p.wait_for_timeout(300)
+        p.click(".sp[data-k='a106/std/2']")
+        self.assertIn("22 books in hand", p.inner_text(".mover p"))
+        p.evaluate("document.querySelectorAll('.row')[3].scrollIntoView({block: 'center'})")
+        p.evaluate("document.querySelectorAll('.row')[3].click()")
+        self.assertEqual(p.evaluate("mgv.store.db.cases[0].shelves[3].length"), 22)
+        p.click(".toast button")
+        self.assertEqual(p.evaluate("mgv.store.db.cases[0].shelves[3].length"), 0)
+        # (a new volume finds its place beside its set)
+        p.click(".mover >> text=Done")
+        p.evaluate("void mgv.books.addVolumes(mgv.books.seriesOf('a106'), 'std', [23])")
+        p.wait_for_timeout(300)
+        self.assertTrue(p.evaluate("(() => { const s = mgv.store.db.cases[0].shelves.find(x => x.includes('a106/std/23')); return s.indexOf('a106/std/23') === s.indexOf('a106/std/22') + 1; })()"))
+
+    def test_shelf_too_low(self):
+        p = self.open()
+        p.click("[aria-label='Arrange the shelves']")
+        p.click("text=I'll arrange it")
+        p.click(".zoom .fit")
+        p.wait_for_timeout(300)
+        p.evaluate("document.querySelector('.sp[data-k=\"a105/deluxe/1\"]').click()")
+        p.evaluate("document.querySelectorAll('.row')[1].click()")
+        self.assertIn("cm tall", p.inner_text(".toast"))
+
+    # ---------- real spines ----------
+    def test_spines_from_a_photo(self):
+        im = Image.new("RGB", (1300, 900), (70, 60, 50))
+        d = ImageDraw.Draw(im)
+        widths, colors, x = [80, 95, 70, 88, 102], [(200, 40, 40), (40, 90, 200), (240, 190, 40), (30, 140, 90), (240, 240, 235)], 200
+        for w, c in zip(widths, colors):
+            d.rectangle([x, 60, x + w - 1, 840], fill=c)
+            d.rectangle([x + w // 3, 200, x + w * 2 // 3, 520], fill=(20, 20, 20))
+            x += w
+        out = io.BytesIO()
+        im.save(out, "PNG")
+        p = self.open(PC, "#/series/a106")
+        p.click("[aria-label='More for this series']")
+        p.click("text=Real spines from a photo")
+        p.fill(".cutter .field input", "1-5")
+        p.set_input_files(".cutter input[type=file]", {"name": "shelf.png", "mimeType": "image/png", "buffer": out.getvalue()})
+        p.wait_for_selector(".corner")
+        box = p.query_selector(".corners").bounding_box()
+        for i, (cx, cy) in enumerate([(200, 60), (x, 60), (x, 840), (200, 840)]):
+            b = p.query_selector_all(".corner")[i].bounding_box()
+            p.mouse.move(b["x"] + 22, b["y"] + 22)
+            p.mouse.down()
+            p.mouse.move(box["x"] + box["width"] * cx / 1300, box["y"] + box["height"] * cy / 900, steps=4)
+            p.mouse.up()
+        p.click("text=Find the 5 spines")
+        p.wait_for_selector(".cut")
+        cuts = [float(re.search(r"([\d.]+)%", s).group(1)) for s in p.eval_on_selector_all(".cut", "l => l.map(x => x.getAttribute('style'))")]
+        at, want = 0, []
+        for w in widths[:-1]:
+            at += w
+            want.append(at / sum(widths) * 100)
+        for a, b in zip(cuts, want):
+            self.assertAlmostEqual(a, b, delta=0.9)
+        p.click("text=Use these 5 spines")
+        p.wait_for_function("mgv.store.db.photos.length === 5")
+        p.evaluate("location.hash = '#/shelf'")
+        p.wait_for_selector(".sp.real")
+        self.assertEqual(p.locator(".sp.real").count(), 5)
+        t = p.evaluate("mgv.books.seriesOf('a106').eds[0].vols.slice(0, 5).map(v => v.t)")
+        self.assertAlmostEqual(t[1] / t[2], 95 / 70, delta=0.12)
+
+    # ---------- buying, value, picking ----------
+    def test_shop_links(self):
+        p = self.open(PHONE, "#/shop")
+        p.click(".gap:has-text('Quiet Kitchen') >> text=/^Buy$/")
+        p.click(".buy-h >> nth=0")
+        links = p.eval_on_selector_all(".buy a", "l => l.map(a => a.href)")
+        q = parse_qs(urlparse(next(u for u in links if "ebay" in u)).query)
+        self.assertEqual(q["_nkw"], ["Quiet Kitchen vol 4"])
+        self.assertTrue(all(u.startswith("https://") for u in links))
+
+    def test_value_adds_up(self):
+        p = self.open(PC, "#/value")
+        total = p.evaluate("mgv.store.db.books.reduce((t, b) => t + mgv.books.totalOf(b), 0)")
+        self.assertEqual(p.inner_text(".total b").replace(",", ""), "$%.2f" % total)
+
+    def test_picker(self):
+        p = self.open(PHONE, "#/pick")
+        seen = set()
+        for _ in range(4):
+            p.click(".btn.big")
+            p.wait_for_selector(".chosen h2")
+            seen.add(p.evaluate("mgv.store.db.settings.picks[0]"))
+        self.assertGreaterEqual(len(seen), 3)
+
+    # ---------- rooms, sizes, copies ----------
+    def test_rooms(self):
+        p = self.open(PC, "#/rooms")
+        n = p.locator(".room").count()
+        self.assertGreaterEqual(n, 14)
+        for i in range(n):
+            p.locator(".room").nth(i).click()
+            v = p.evaluate("""() => { const g = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim(), c = mgv.spines.contrast; return [document.documentElement.dataset.room, c(g('--ink'), g('--bg')), c(g('--soft'), g('--panel')), c(g('--accent-text'), g('--panel')), c(g('--on-accent'), g('--accent'))]; }""")
+            for x, need in zip(v[1:], (7, 4.5, 4.5, 4.2)):
+                self.assertGreaterEqual(round(x, 2), need, v)
+
+    def test_nothing_too_wide(self):
+        for size in (PHONE, (360, 740), DUO, OPEN):
+            p = self.open(size)
+            for h in ("series", "series/a106", "shop", "shop/soon", "shop/wish", "shop/find", "value", "pick", "rooms", "settings", "add", "add/list"):
+                p.evaluate("h => { location.hash = '#/' + h; }", h)
+                p.wait_for_timeout(120)
+                self.assertLessEqual(p.evaluate("document.querySelector('.shell').scrollWidth"), p.evaluate("document.querySelector('.shell').clientWidth"), (size, h))
+
+    def test_backup_and_two_devices(self):
+        a, b = self.open(), self.open(start=False)
+        a.evaluate("void mgv.books.setBook(mgv.store.db.books[0], {note: 'signed'})")
+        b.evaluate("o => mgv.backup.takeBackup(o)", a.evaluate("mgv.backup.backupNow()"))
+        self.assertEqual(b.evaluate("mgv.store.db.books.length"), 64)
+        self.assertEqual(b.evaluate("mgv.store.db.books.filter(x => x.note === 'signed').length"), 1)
+        b.evaluate("void mgv.books.dropBook('a106/std/1')")
+        a.evaluate("o => mgv.backup.takeBackup(o)", b.evaluate("mgv.backup.backupNow()"))
+        self.assertFalse(a.evaluate("mgv.store.db.books.some(x => x.id === 'a106/std/1')"))
+
+    def test_offline(self):
+        p = self.open(start=False, helper=True)
+        p.wait_for_function("navigator.serviceWorker.controller", timeout=20000)
+        p.context.set_offline(True)
+        p.reload()
+        p.wait_for_function("window.mgv && mgv.store.db.loaded", timeout=20000)
+        p.wait_for_selector(".case")
+
+
+if __name__ == "__main__":
+    unittest.main()
