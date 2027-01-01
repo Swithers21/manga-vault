@@ -20,6 +20,7 @@ const SETS = {"My Hero Academia: School Briefs": [[1, "9781974704866", ""], [2, 
 // listing that isn't a real edition. A volume is [number, ISBN, its own name, date, first and last volume inside]
 const inside = (list, k) => list.map(([n, isbn, date]) => [n, isbn, "", date, (n - 1) * k + 1, n * k]);
 const EDITIONS = {
+  "manga:getbackers infinity fortress": {drop: [], add: [{id: "std", name: "Volumes", kind: "single", pub: "TOKYOPOP", vols: [[1, "9781427815088"], [2, "9781427815095"]]}]},
   "manga:the girl from the other side siuil a run": {drop: [], add: [{id: "deluxe", name: "Deluxe Edition", kind: "deluxe", pub: "Seven Seas", pages: 532, vols: [[1, "9781638581901", "", "2022-08-02", 1, 3], [2, "9781638583820", "", "2022-10-11", 4, 6], [3, "9781638588092", "", "2023-04-25", 7, 9], [4, "9781685794538", "", "2023-09-26", 10, 11]]}]},
   "manga:witch hat atelier": {drop: [], add: [{id: "deluxe", name: "Grimoire Edition", kind: "deluxe", pub: "Kodansha", pages: 624, vols: [[1, "9798888777794", "", "2026-05-05", 1, 3], [2, "9798888777800", "", "2026-09-22", 4, 6], [3, "9798888777817", "", "2026-11-24", 7, 9]]}]},
   "manga:fairy tail": {drop: [], add: [{id: "master", name: "Master's Edition", kind: "deluxe", pub: "Kodansha", pages: 976, vols: [[1, "9781632362216", "", "2015-11-10", 1, 5], [2, "9781632362773", "", "2016-04-26", 6, 10], [3, "9781632362964", "", "2016-12-13", 11, 15], [4, "9781632363374", "", "2017-08-15", 16, 20], [5, "9781632364777", "", "2017-10-31", 21, 25]]}]},
@@ -35,6 +36,7 @@ const EDITIONS = {
 };
 // ISBNs the lists give the wrong book's: by series, edition and volume
 const ISBNS = {
+  "manga:rebound": {std: {8: "9781591825326", 9: "9781591825333", 11: "9781591825357"}},
   "manga:pokemon adventures diamond pearl platinum": {std: {1: "9781421538167", 2: "9781421538174", 3: "9781421538181", 4: "9781421539126", 5: "9781421539133", 6: "9781421539140", 7: "9781421542478", 8: "9781421554044", 9: "9781421554051", 10: "9781421554068", 11: "9781421561790"}},
   "manga:pokemon adventures heartgold soulsilver": {std: {1: "9781421559001", 2: "9781421559018"}},
   "manga:pokemon adventures black white": {std: {1: "9781421558981", 2: "9781421558998", 3: "9781421561783", 4: "9781421561806", 5: "9781421561813", 6: "9781421571812", 7: "9781421578361", 8: "9781421578378", 9: "9781421579610"}},
@@ -43,7 +45,7 @@ const ISBNS = {
   "manga:the rising of the shield hero": {std: {1: "9781935548706", 2: "9781935548898", 3: "9781935548904", 4: "9781935548942", 5: "9781935548546", 6: "9781944937102", 7: "9781944937270"}},
   "manga:that time i got reincarnated as a slime": {std: {3: "9781632365088", 4: "9781632366382", 6: "9781632366405"}},
   "manga:overlord": {std: {1: "9780316272278"}},
-  "manga:dragon ball z": {std: {1: "9781569319307", 2: "9781569319314", 3: "9781569319321", 4: "9781569319338", 5: "9781569319345", 6: "9781569319352", 7: "9781569319369", 8: "9781569319376", 9: "9781569319383", 10: "9781569319390"}},
+  "manga:dragon ball z": {std: {1: "9781569319307", 2: "9781569319314", 3: "9781569319321", 4: "9781569319338", 5: "9781569319345", 6: "9781569319352", 7: "9781569319369", 8: "9781569319376", 9: "9781569319383", 10: "9781569319390", 16: "9781591163282"}},
   "manga:ayashimon": {std: {3: "9781974738731"}},
   "manga:tokyo ghoul re": {std: {1: "9781421594965"}}
 };

@@ -83,7 +83,7 @@ test("ISBNs the lists get wrong are put right, in new and kept series", async ()
   const [z] = completed(s).editions;
   assert.deepEqual(z.vols.map(v => v.isbn), ["9781569319307", "9781591165057"]);
   const {knownIsbns} = await import("../js/known.js");
-  for (const [t, ed] of [["Dragon Ball Z", "std"], ["Ayashimon", "std"], ["Tokyo Ghoul:re", "std"], ["The Rising of the Shield Hero", "std"], ["That Time I Got Reincarnated as a Slime", "std"], ["Overlord", "std"]]) for (const i of Object.values(knownIsbns("manga", t)[ed])) assert.ok(okIsbn(i), i);
+  for (const [t, ed] of [["Dragon Ball Z", "std"], ["Rebound", "std"], ["Pokémon Adventures: Diamond & Pearl/Platinum", "std"], ["Pokémon Adventures: HeartGold & SoulSilver", "std"], ["Pokémon Adventures: Black & White", "std"], ["Pokémon Adventures: Black 2 & White 2", "std"], ["Pokémon Adventures: X•Y", "std"], ["Ayashimon", "std"], ["Tokyo Ghoul:re", "std"], ["The Rising of the Shield Hero", "std"], ["That Time I Got Reincarnated as a Slime", "std"], ["Overlord", "std"]]) for (const i of Object.values(knownIsbns("manga", t)[ed])) assert.ok(okIsbn(i), i);
 });
 
 test("listed sizes are found by title and edition, and only for those", async () => {

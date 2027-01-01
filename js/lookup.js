@@ -332,7 +332,13 @@ export async function findBooks(s, onStep) {
   ]);
   if (!ol.length && !wiki.length && !apple.length && [asked.ol, asked.wiki, asked.apple].every(x => typeof x === "string")) { const e = new Error("The book lists can't be reached right now."); e.offline = true; throw e; }
   const out = assemble({ol, wiki, apple}, names, novelSeries, s), fix = knownEditions(s.kind, s.title);
-  if (split) out.editions = pieceOf(out.editions, whole, s.part || "");
+  if (split) {
+    out.editions = pieceOf(out.editions, whole, s.part || "");
+    // (how many volumes it has is known, even if the lists lack the last of them)
+    const std = out.editions.find(e => e.id === "std"), many = part ? part[3] - part[2] + 1 : whole.upTo;
+    if (std) for (let n = 1; n <= many; n++) if (!std.vols.some(v => v.n === n)) std.vols.push({n});
+    if (std) std.vols.sort((a, b) => a.n - b.n);
+  }
   out.editions = rightIsbns(out.editions, s);
   if (fix) out.editions = out.editions.filter(e => !fix.drop.includes(e.id) && !fix.add.some(x => x.id === e.id)).concat(fix.add.map(e => madeEdition(e, e.vols)));
   return Object.assign(out, {asked, drop: fix ? fix.drop : []});
