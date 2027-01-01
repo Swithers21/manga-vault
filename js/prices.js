@@ -11,6 +11,7 @@ export const status = {busy: 0, done: 0, of: 0, bad: ""};
 const subs = new Set(), tell = () => subs.forEach(f => f());
 export function usePrices() { const [, f] = useState(0); useEffect(() => { const g = () => f(v => v + 1); subs.add(g); return () => subs.delete(g); }, []); return status; }
 export const marketOf = id => { const c = all()[id]; return c && c.p != null ? c.p : null; };
+export function movePrices(moves) { const c = all(); let n = 0; for (const [a, b] of moves) if (c[a]) { c[b] = c[a]; delete c[a]; n++; } if (n) try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch (e) { /* (full) */ } }
 export const marketInfo = id => all()[id] || null;
 const plain = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 // the right one of PriceCharting's answers: same series, same volume, same edition, a comic book rather than a game or card

@@ -2,6 +2,7 @@
 // this device and, with sync on, in a "Manga Vault pictures" folder in your Google Drive, so your other devices show it too.
 //   db.photos: {id: "sp:" + book (a spine) or "cv:" + book (a cover), bid, v (which picture), file (its Drive copy), name, ar (width over height)}
 import {db, subscribe, nudge, put, remove, picsAll, picKeep, picDrop} from "./store.js";
+import {movedBook} from "./parts.js";
 
 const TRASH_KEY = "mgv.photoTrash", pics = new Map(), urls = new Map();
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -13,7 +14,12 @@ function refresh() {
   if (seen === db.photos && ![...pics.values()].some(p => p.fresh)) return;
   seen = db.photos;
   const recs = new Map(db.photos.map(r => [r.id, r]));
-  for (const id of [...pics.keys()]) if (!recs.has(id)) { pics.delete(id); picDrop(id); }
+  for (const [id, pic] of [...pics]) if (!recs.has(id)) {
+    // (a book that's now in a series of its own takes its picture along: split.js)
+    const to = id.slice(0, 3) + movedBook(id.slice(3)), r = to !== id && recs.get(to);
+    if (r && r.v === pic.v && !pics.has(to)) { pics.set(to, {id: to, v: pic.v, blob: pic.blob}); picKeep({id: to, v: pic.v, blob: pic.blob}); }
+    pics.delete(id); picDrop(id);
+  }
   for (const [id, u] of [...urls]) { const pic = pics.get(id); if (!pic || pic.v !== u.v) { URL.revokeObjectURL(u.url); urls.delete(id); } }
   for (const r of db.photos) { const pic = pics.get(r.id); if (pic) delete pic.fresh; if (pic && !urls.has(r.id)) urls.set(r.id, {v: pic.v, ar: r.ar || null, url: URL.createObjectURL(pic.blob)}); }
 }

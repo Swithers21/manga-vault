@@ -3,6 +3,7 @@
 import {db, everything, takeIn, STORE_NAMES, sharedSettings, takeInSettings, takeInWorth, touched} from "./store.js";
 import {merge} from "./sync.js";
 import {plural, today} from "./ui.js";
+import {splitSequels} from "./split.js";
 
 export const APP = "Manga Vault";
 export function backupNow() {
@@ -35,6 +36,7 @@ export function takeBackup(o) {
     const n = fresh.filter(r => !r.gone).length;
     if (n) said.push(s === "series" ? n + " series" : plural(n, words[s]));
   }
+  splitSequels();
   if (o.settings) takeInSettings(o.settings);
   if (o.worth) takeInWorth(o.worth);
   touched();

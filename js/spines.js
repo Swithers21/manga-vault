@@ -12,7 +12,7 @@ export const FONTS = {dela: ["Dela Gothic One", "Heavy"], anton: ["Anton", "Tall
   righteous: ["Righteous", "Retro"], cinzel: ["Cinzel", "Roman"], metamorphous: ["Metamorphous", "Fantasy"], antique: ["Zen Antique", "Antique"], shippori: ["Shippori Mincho B1", "Mincho"], fraktur: ["UnifrakturCook", "Blackletter"]};
 const BY_GENRE = [[/Horror/, ["shippori", "fraktur", "antique"]], [/Mecha|Sci-Fi/, ["bungee", "oswald", "bebas"]], [/Action|Sports/, ["anton", "dela", "bowlby", "reggae", "bangers"]], [/Fantasy/, ["cinzel", "metamorphous", "antique", "reggae"]], [/Romance|Mahou Shoujo/, ["rocknroll", "righteous", "potta"]], [/Comedy|Slice of Life/, ["rocknroll", "potta", "righteous", "bowlby"]], [/./, ["dela", "oswald", "antique", "bebas"]]];
 const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-const fontFor = s => { const g = (s.genres || []).join(" ") || "x", list = BY_GENRE.find(x => x[0].test(g))[1]; return list[hash(s.id) % list.length]; };
+const fontFor = s => { const g = (s.genres || []).join(" ") || "x", list = BY_GENRE.find(x => x[0].test(g))[1]; return list[hash(s.part ? s.id.slice(0, -s.part.length - 1) : s.id) % list.length]; };
 const ready = new Set();
 let ctx = null;
 const wide = new Map();
@@ -42,7 +42,7 @@ export function readable(c, bg, need = 3.2) { const to = lum(bg) > 0.3 ? "#00000
 
 // ---------- layouts ----------
 export const LAYOUTS = {jump: "White, with the cover's art", band: "Color, with the cover's art", dark: "Black, with the cover's art", art: "Cover art all the way", foil: "Cloth and foil", novel: "Light novel", split: "Two colors", strip: "One picture across the set", plain: "Plain"};
-const layoutFor = (s, e) => e.kind === "deluxe" && e.id !== "special" ? "foil" : e.kind === "box" ? "art" : e.kind === "novel" ? "novel" : e.kind === "omnibus" ? "band" : ({"VIZ Media": "jump", Kodansha: "band", "Dark Horse": "dark", "Yen Press": "split", "Seven Seas": "art", "Square Enix": "jump", "One Peace Books": "jump", Vertical: "band", TOKYOPOP: "split"})[e.pub] || ["jump", "band", "split"][hash(s.id) % 3];
+const layoutFor = (s, e) => e.kind === "deluxe" && e.id !== "special" ? "foil" : e.kind === "box" ? "art" : e.kind === "novel" ? "novel" : e.kind === "omnibus" ? "band" : ({"VIZ Media": "jump", Kodansha: "band", "Dark Horse": "dark", "Yen Press": "split", "Seven Seas": "art", "Square Enix": "jump", "One Peace Books": "jump", Vertical: "band", TOKYOPOP: "split"})[e.pub] || ["jump", "band", "split"][hash(s.part ? s.id.slice(0, -s.part.length - 1) : s.id) % 3];
 export const lookOf = (s, e) => Object.assign({layout: layoutFor(s, e), font: fontFor(s), color: ""}, s.look && s.look[e.id]);
 const shortTitle = t => { const m = t.split(/\s*[:–—]\s+|:\s*/)[0]; return m.length >= 4 && t.length > 24 ? m : t; };
 // the title in one line or two, as big as fits: {lines, size}

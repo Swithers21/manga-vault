@@ -80,8 +80,8 @@ export const setBook = (b, more) => put("books", Object.assign({}, b, more));
 export const setSeries = (s, more) => put("series", Object.assign({}, seriesOf(s.id) || s, more));
 
 // a series from the lookup, as it's kept
-export const seriesId = al => "a" + al;
-export const keepInfo = i => ({al: i.al, title: i.title, names: i.names.slice(0, 6), native: i.native, author: i.author, kind: i.kind, status: i.status, jp: i.jp, year: i.year, genres: i.genres, score: i.score, cover: i.cover, thumb: i.thumb, color: i.color, banner: i.banner, country: i.country, about: String(i.about || "").slice(0, 700), related: i.related || []});
+export const seriesId = (al, part) => "a" + al + (part ? "-" + part : "");
+export const keepInfo = i => ({al: i.al, part: i.part || undefined, title: i.title, names: i.names.slice(0, 6), native: i.native, author: i.author, kind: i.kind, status: i.status, jp: i.jp, year: i.year, genres: i.genres, score: i.score, cover: i.cover, thumb: i.thumb, color: i.color, banner: i.banner, country: i.country, about: String(i.about || "").slice(0, 700), related: i.related || []});
 // new lists for a series you have: what you've set yourself stays (its sizes, prices, volumes you added)
 export function mergeBooks(s, found) {
   const eds = s.eds.map(e => {

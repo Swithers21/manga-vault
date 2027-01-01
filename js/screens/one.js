@@ -17,7 +17,7 @@ import {Obi} from "./series.js";
 let fresh = null;
 // the lists looked at again: new volumes, dates and covers (yours stays as you've set it)
 export async function refreshSeries(s) {
-  const info = s.al ? await seriesInfo(s.al) : null, f = await findBooks(info || s), now = seriesOf(s.id);
+  const info = s.al ? await seriesInfo(s.al, s.part) : null, f = await findBooks(info || s), now = seriesOf(s.id);
   if (!now) return 0;
   const count = x => x.eds.reduce((t, e) => t + e.vols.length, 0), next = Object.assign({}, now, info ? keepInfo(info) : {}, {eds: mergeBooks(now, f), looked: Date.now()}), more = count(next) - count(now);
   put("series", next);
@@ -54,7 +54,7 @@ export function OneScreen({id}) {
     <div class="vols">${e.vols.map(v => { const k = bookId(id, e.id, v.n), b = own.get(k), out = isOut(v), w = db.wants.some(y => y.id === k); return html`<div class=${"vol" + (b ? " has" : "") + (out ? "" : " soon")} key=${k}><button type="button" class="vol-b" onClick=${() => tap(v)} aria-label=${volName(e, v) + (b ? ", on your shelf" : out ? ", missing: tap to add" : ", not out yet")}><${Cover} s=${s} ed=${e} v=${v} bid=${k} w=${170} ghost=${!b}>${b && b.qty > 1 ? html`<span class="qty">×${b.qty}</span>` : null}${b ? null : html`<span class="plus">${out ? html`<${Icon} name="plus"/>` : fmtDate(v.date)}</span>`}</${Cover}><b>${e.kind === "box" ? v.sub || "Box set " + v.n : v.n}</b>${v.sub && e.kind !== "box" ? html`<small>${v.sub}</small>` : b && b.print ? html`<small>${{original: "Original", first: "First", reprint: "Reprint", import: "Import"}[b.print]}</small>` : v.from ? html`<small>${v.from}–${v.to}</small>` : null}</button>
       ${b ? null : html`<button type="button" class="wish" aria-pressed=${w} aria-label=${"Wish list: " + volName(e, v)} onClick=${() => wish(v)}><${Icon} name="heart"/></button>`}</div>`; })}</div>
     ${s.about ? html`<section><h2>The story</h2><p class="about">${s.about}</p></section>` : null}
-    ${(s.related || []).length ? html`<section><h2>In the same story</h2><div class="tiles small">${s.related.map(r => { const mine = db.series.find(y => y.al === r.al), ms = mine && seriesState(mine); return html`<button type="button" class="tile" key=${r.al + r.how} onClick=${() => mine ? go("series/" + mine.id) : setPick(r)}><${Cover} s=${{title: r.title, thumb: r.thumb, cover: r.thumb, color: r.color, eds: []}} w=${170}>${ms ? html`<${Obi} st=${ms}/>` : null}</${Cover}><b class="tile-t">${r.title}</b><small>${r.how}</small></button>`; })}</div></section>` : null}
+    ${(s.related || []).length ? html`<section><h2>In the same story</h2><div class="tiles small">${s.related.map(r => { const mine = db.series.find(y => y.al === r.al && (y.part || "") === (r.part || "")), ms = mine && seriesState(mine); return html`<button type="button" class="tile" key=${r.al + (r.part || "") + r.how} onClick=${() => mine ? go("series/" + mine.id) : setPick(r)}><${Cover} s=${{title: r.title, thumb: r.thumb, cover: r.thumb, color: r.color, eds: []}} w=${170}>${ms ? html`<${Obi} st=${ms}/>` : null}</${Cover}><b class="tile-t">${r.title}</b><small>${r.how}</small></button>`; })}</div></section>` : null}
     ${open ? html`<${BookSheet} id=${open} onClose=${() => setOpen(null)} onOpen=${setOpen}/>` : null}
     ${pick ? html`<${AddSheet} r=${pick} onClose=${() => setPick(null)}/>` : null}
     ${sheet === "buy" || sheet && sheet.buy ? html`<${BuySheet} s=${s} e=${e} list=${sheet.buy ? [sheet.buy] : x.missing} onClose=${() => setSheet(null)}/>` : null}

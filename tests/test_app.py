@@ -483,6 +483,36 @@ class App(unittest.TestCase):
         # looking the set up again keeps what the photos measured
         self.assertEqual(p.evaluate("(s => mgv.books.mergeBooks(s, {editions: [{id: 'std', vols: [{n: 1, isbn: '9781421580364'}]}]})[0].vols[0].t)(mgv.store.db.series.find(s => s.id === 'tg'))"), 1.8)
 
+    def test_sequel_kept_with_its_first_series_becomes_its_own(self):
+        p = self.open(PHONE, "#/series")
+        p.wait_for_function("window.mgv && mgv.store.db.loaded && mgv.store.db.series.length", timeout=20000)
+        p.wait_for_timeout(1500)
+        p.evaluate("""(async () => { const s = mgv.store, v = n => Array.from({length: n}, (_, i) => ({n: i + 1, t: 1.5}));
+          const ed = (id, name, n) => ({id, name, kind: 'single', h: 19, d: 12.7, t: 1.6, tv: 2, price: 12, vols: v(n)});
+          s.put('series', {id: 'a30042', al: 30042, title: 'Dragon Ball', kind: 'manga', names: ['Dragon Ball'], genres: [], related: [], stars: 5, looked: Date.now(), added: '2026-01-01', goal: {z: true}, look: {z: {color: '#123456'}}, eds: [ed('std', 'Dragon Ball', 16), ed('z', 'Dragon Ball Z', 26), ed('3in1', '3-in-1 Edition', 3)]});
+          s.put('books', [1, 2, 3].map(n => ({id: 'a30042/z/' + n, sid: 'a30042', ed: 'z', n, qty: n, note: 'mine', added: '2026-01-01'})));
+          s.put('wants', {id: 'a30042/z/9', sid: 'a30042', ed: 'z', n: 9, added: '2026-01-01'});
+          s.put('cases', {id: 'dbz', name: '', order: 9, size: '80x202', finish: '', doors: false, deep: 1, heights: [30], shelves: [['a30042/z/2', 'obj:cat:1', 'a30042/z/1']], back: [['a30042/z/3']]});
+          const c = document.createElement('canvas'); c.width = 20; c.height = 200; c.getContext('2d').fillRect(0, 0, 20, 200);
+          mgv.photos.savePictures([{kind: 'sp', bid: 'a30042/z/1', blob: await new Promise(r => c.toBlob(r)), name: 'x', ar: 0.1}]); })()""")
+        p.wait_for_timeout(800)
+        p.reload()
+        p.wait_for_function("window.mgv && mgv.store.db.loaded && mgv.store.db.series.some(s => s.id === 'a30042-z') && mgv.photos.spinePic('a30042-z/std/1')", timeout=20000)
+        r = p.evaluate("""(() => { const d = mgv.store.db, z = d.series.find(s => s.id === 'a30042-z'), c = d.cases.find(x => x.id === 'dbz');
+          return {title: z.title, stars: z.stars, goal: z.goal, look: z.look.std.color, eds: z.eds.map(e => e.id + e.vols.length), t: z.eds[0].vols[0].t, first: d.series.some(s => s.id === 'a30042'),
+            books: d.books.filter(b => /^a30042/.test(b.id)).map(b => [b.id, b.sid, b.ed, b.n, b.qty, b.note]).sort(), wants: d.wants.map(w => w.id), shelves: c.shelves, back: c.back, photos: d.photos.map(x => [x.id, x.bid])}; })()""")
+        self.assertEqual([r["title"], r["stars"], r["goal"], r["look"], r["eds"], r["t"], r["first"]], ["Dragon Ball Z", 5, {"std": True}, "#123456", ["std26"], 1.5, False])
+        self.assertEqual(r["books"], [["a30042-z/std/%d" % n, "a30042-z", "std", n, n, "mine"] for n in (1, 2, 3)])
+        self.assertEqual([r["wants"], r["shelves"], r["back"], r["photos"]], [["a30042-z/std/9"], [["a30042-z/std/2", "obj:cat:1", "a30042-z/std/1"]], [["a30042-z/std/3"]], [["sp:a30042-z/std/1", "a30042-z/std/1"]]])
+        # a second time, nothing more to do; and the picture is still there
+        p.wait_for_timeout(500)
+        p.reload()
+        p.wait_for_function("window.mgv && mgv.store.db.loaded && mgv.photos.spinePic('a30042-z/std/1')", timeout=20000)
+        self.assertEqual(p.evaluate("mgv.store.db.books.filter(b => /^a30042/.test(b.id)).length"), 3)
+        p.evaluate("location.hash = '#/series/a30042-z'")
+        p.wait_for_selector("h1:has-text('Dragon Ball Z')")
+        self.assertTrue(p.is_visible("text=In the same story"))
+
     def test_broken_screen_says_so(self):
         p = self.open(PHONE, "#/shop")
         p.evaluate("mgv.store.db.wants = [{id: 'x', sid: null}]; Object.defineProperty(mgv.store.db, 'wants', {get() { throw new Error('made up'); }, configurable: true})")

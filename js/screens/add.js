@@ -1,7 +1,7 @@
 // Adding manga: search every series there is, paste a list of what you have, or scan the barcodes on the backs.
 import {html, useState, useEffect, useRef, Icon, Sheet, Cover, Seg, plural, toast, ranges, readRanges, Empty} from "../ui.js";
 import {db, useDb, put} from "../store.js";
-import {searchSeries, seriesInfo, seriesInfos, findBooks, searchMany, completed, readList, plain, bookByIsbn, seriesFromTitle, okIsbn, isbn13, publisherOf, partName} from "../lookup.js";
+import {searchSeries, seriesInfo, seriesInfos, asPart, findBooks, searchMany, completed, readList, plain, bookByIsbn, seriesFromTitle, okIsbn, isbn13, publisherOf, partName} from "../lookup.js";
 import {seriesId, seriesOf, keepInfo, addVolumes, owned, bookId, edState, setSeries, mergeBooks, KINDS, volOf, PRINTS} from "../books.js";
 import {sizeFor, thicknessFor, listPriceFor} from "../formats.js";
 import {go, back} from "../nav.js";
@@ -9,7 +9,7 @@ import {colorBooks} from "../spines.js";
 import {startScan} from "../scan.js";
 
 export const KIND_WORD = {manga: "Manga", novel: "Light novel", oneshot: "One-shot"};
-export const Tile = ({r, onPick, note}) => { const have = db.series.find(s => r.al ? s.al === r.al : s.title === r.title), n = have ? db.books.filter(b => b.sid === have.id).length : 0; return html`<button type="button" class="tile" onClick=${() => onPick(r)}><${Cover} s=${{title: r.title, cover: r.cover, thumb: r.thumb, color: r.color, eds: []}} w=${200}>${n ? html`<span class="obi"><b>${n}</b> on your shelf</span>` : null}</${Cover}><b class="tile-t">${r.title}</b><small>${note || [KIND_WORD[r.kind], r.year].filter(Boolean).join(", ")}</small></button>`; };
+export const Tile = ({r, onPick, note}) => { const have = db.series.find(s => r.al ? s.al === r.al && (s.part || "") === (r.part || "") : s.title === r.title), n = have ? db.books.filter(b => b.sid === have.id).length : 0; return html`<button type="button" class="tile" onClick=${() => onPick(r)}><${Cover} s=${{title: r.title, cover: r.cover, thumb: r.thumb, color: r.color, eds: []}} w=${200}>${n ? html`<span class="obi"><b>${n}</b> on your shelf</span>` : null}</${Cover}><b class="tile-t">${r.title}</b><small>${note || [KIND_WORD[r.kind], r.year].filter(Boolean).join(", ")}</small></button>`; };
 
 export function AddScreen({tab, q}) {
   useDb();
@@ -30,7 +30,7 @@ export function AddScreen({tab, q}) {
     ${t === "search" ? html`<div class="searchbox"><${Icon} name="search"/><input type="search" autofocus placeholder="Title or ISBN" aria-label="Title or ISBN" value=${text} onInput=${e => setText(e.target.value)}/></div>
       <${Seg} small label="Kind" options=${[["all", "Everything"], ["manga", "Manga"], ["novel", "Light novels"]]} value=${kind} onPick=${setKind}/>
       ${err ? html`<p class="soft" role="status">${err}</p>` : null}
-      ${res ? html`<div class="tiles">${res.map(r => html`<${Tile} key=${r.al || r.title} r=${r} onPick=${setPick}/>`)}</div>
+      ${res ? html`<div class="tiles">${res.map(r => html`<${Tile} key=${r.al ? r.al + (r.part || "") : r.title} r=${r} onPick=${setPick}/>`)}</div>
         ${text.trim() ? html`<p class="soft">Not here? <button type="button" class="link" onClick=${() => setPick({al: null, title: text.trim(), names: [], kind: kind === "novel" ? "novel" : "manga"})}>Look for books called “${text.trim()}”</button></p>` : null}` : !text ? html`<p class="soft">Side stories, spin-offs and light novels have their own entries. Omnibuses and deluxe editions are inside each series.</p>` : null}` : null}
     ${t === "list" ? html`<${FromList} first=${tab === "list" ? q : ""}/>` : null}
     ${t === "scan" ? html`<${Scan}/>` : null}
@@ -40,10 +40,10 @@ export function AddScreen({tab, q}) {
 
 // a series' details and its books, looked up and kept. Returns the series as it's kept
 export async function bringIn(r, info) {
-  const id = r.al ? seriesId(r.al) : "x-" + plain(r.title).replace(/[^\p{L}\p{N}]+/gu, "-"), had = seriesOf(id);
+  const id = r.al ? seriesId(r.al, r.part) : "x-" + plain(r.title).replace(/[^\p{L}\p{N}]+/gu, "-"), had = seriesOf(id);
   // (already kept: with any editions it has gained since)
   if (had && had.eds.length) { const f = completed(had); return f ? Object.assign({}, had, {eds: mergeBooks(had, f)}) : had; }
-  const i = info || (r.al ? await seriesInfo(r.al) : {al: null, title: r.title, names: [], native: "", author: r.author || "", kind: r.kind || "manga", genres: [], related: []});
+  const i = info || (r.al ? await seriesInfo(r.al, r.part) : {al: null, title: r.title, names: [], native: "", author: r.author || "", kind: r.kind || "manga", genres: [], related: []});
   const f = await findBooks(i);
   if (!r.al) { const v = (f.editions[0] || {vols: []}).vols.find(x => x.img); i.coverImg = v ? v.img : null; i.author = i.author || f.author; }
   const eds = f.editions.length ? f.editions : [blankEdition(i.kind)];
@@ -106,7 +106,7 @@ function FromList({first}) {
     await Promise.all([0, 1, 2].map(async () => { while (queue.length) {
       const x = queue.shift();
       try {
-        const r = x.pick >= 0 ? x.found[x.pick] : {al: null, title: x.title, names: [], kind: x.novel ? "novel" : "manga"}, s = await bringIn(r, infos.get(r.al));
+        const r = x.pick >= 0 ? x.found[x.pick] : {al: null, title: x.title, names: [], kind: x.novel ? "novel" : "manga"}, s = await bringIn(r, infos.has(r.al) ? asPart(infos.get(r.al), r.part) : null);
         let keep = seriesOf(s.id) || s, ed = pickEdition(keep, x);
         if (!ed) { const b = blankEdition(keep.kind, x.ed, x.raw.slice(x.title.length).trim() || "Special edition"); keep = Object.assign({}, keep, {eds: keep.eds.concat(b)}); ed = b.id; }
         put("series", keep);

@@ -4,9 +4,10 @@ import {html, render, Component, useState, useEffect, Icon, Toasts} from "./ui.j
 import {load, useDb, db, put} from "./store.js";
 import {completed} from "./lookup.js";
 import {mergeBooks} from "./books.js";
+import {splitSequels} from "./split.js";
 import {pageTo, keepPageStill, trackSpots, arrived, takeSpot, returnTo} from "./scroll.js";
 import {dress} from "./rooms.js";
-import {startSync} from "./sync.js";
+import {startSync, onSync} from "./sync.js";
 import {startUpdates} from "./update.js";
 import {startPhotos} from "./photos.js";
 import {startWall} from "./wallpaper.js";
@@ -71,7 +72,8 @@ function putRight() {
   put("series", changed);
 }
 
-load().then(() => { putRight(); startWall(); startPhotos(); setTimeout(colorBooks, 1500); setTimeout(freshen, 15000); return startSync(); });
+onSync(splitSequels);   // (from a device that hasn't got this version yet)
+load().then(() => { splitSequels(); putRight(); startWall(); startPhotos(); setTimeout(colorBooks, 1500); setTimeout(freshen, 15000); return startSync(); });
 
 import * as store from "./store.js";
 import * as books from "./books.js";

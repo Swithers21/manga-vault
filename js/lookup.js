@@ -3,6 +3,7 @@
 // all asked straight from this device: Open Library (printed books, by ISBN), Wikipedia (volume lists with English dates,
 // including ones not out yet) and Apple Books (covers of single volumes and novels). No keys, nothing kept anywhere else.
 import {sizeFor, thicknessFor, listPriceFor} from "./formats.js";
+import {PARTS, partsFor, partOf, partKey, ownParts, pieceOf} from "./parts.js";
 import {knownSearch, knownVolumes, knownIsbn, knownEditions, knownIsbns} from "./known.js";
 
 // ---------- who publishes it, by the start of its ISBN ----------
@@ -73,11 +74,7 @@ export const EDITIONS = [
 const EDITION = Object.fromEntries(EDITIONS.map(e => [e[0], e]));
 export const editionName = k => (EDITION[k] || [])[1] || (k === "novel" ? "Light novel" : "Volumes");
 const NOVEL = /\b(?:light novels?|novels?)\b/;
-// Series whose English books came out under more than one name: how many volumes the first name covers, then each other
-// name: [as said after the series' name, what to call it, which of the Japanese volumes it covers]
-const PARTS = {"yu gi oh": {own: "Yu-Gi-Oh!", upTo: 7, more: [["duelist", "Yu-Gi-Oh! Duelist", 8, 31], ["millennium world", "Yu-Gi-Oh! Millennium World", 32, 38]]},
-  "dragon ball": {own: "Dragon Ball", upTo: 16, more: [["z", "Dragon Ball Z", 17, 42]]},
-  "sailor moon": {own: "Sailor Moon (first English release)", upTo: 18, more: [], front: [["pretty guardian", "Pretty Guardian Sailor Moon"]]}};
+// (series whose English books came out under more than one name: parts.js)
 const partsOf = names => { for (const n of names) if (PARTS[n]) return PARTS[n]; return null; };
 export const partName = (names, part) => { const P = partsOf(names); const f = P && [...P.more, ...(P.front || [])].find(x => x[0] === part); return f ? f[1] : part; };
 const ROMAN = /^(x{0,3})(ix|iv|v?i{0,3})(?=\s|$)/;
@@ -150,15 +147,37 @@ const shape = m => ({al: m.id, title: nameOf(m.title), names: [...new Set([m.tit
 // series by name
 export async function searchSeries(q, {kind, page} = {}) {
   const own = page > 1 ? [] : knownSearch(q, kind);
-  if (own.length) return own.concat(await fromAniList(q, {kind, page}).catch(() => []));
-  return fromAniList(q, {kind, page});
+  const found = own.length ? own.concat(await fromAniList(q, {kind, page}).catch(() => [])) : await fromAniList(q, {kind, page});
+  // (a sequel AniList doesn't know by its English name: "Rebound", which is Harlem Beat there)
+  const w = plain(q), lost = page > 1 || kind === "novel" || w.length < 4 ? [] : [...new Set(Object.values(PARTS))].filter(P => !found.some(x => x.al === P.al) && ownParts(P).some(m => (" " + plain(m[1])).includes(" " + w)));
+  if (lost.length) try { found.unshift(...byName(await seriesInfos(lost.map(P => P.al)), q).filter(x => x.part && (" " + plain(x.title)).includes(" " + w))); } catch (e) { /* (the rest will do) */ }
+  return found;
 }
 async function fromAniList(q, {kind, page} = {}) {
   const d = await ani("query($q:String,$p:Int,$f:[MediaFormat]){Page(page:$p,perPage:24){pageInfo{hasNextPage} media(search:$q,type:MANGA,format_in:$f,isAdult:false,sort:SEARCH_MATCH){" + MEDIA + "}}}",
     {q, p: page || 1, f: kind === "novel" ? ["NOVEL"] : kind === "manga" ? ["MANGA", "ONE_SHOT"] : ["MANGA", "NOVEL", "ONE_SHOT"]});
   // (AniList's order, but a well-known series whose name starts with what you typed goes first)
   const want = plain(q), rank = m => { const ns = [m.title.english, m.title.romaji, ...(m.synonyms || [])].map(plain); return (ns.some(n => n === want) ? 3 : ns.some(n => n.startsWith(want)) ? 2 : 0) + Math.log10((m.popularity || 0) + 10); };
-  return d.Page.media.map((m, i) => [m, rank(m) - i * 0.03]).sort((a, b) => b[1] - a[1]).map(x => shape(x[0]));
+  return byName(d.Page.media.map((m, i) => [m, rank(m) - i * 0.03]).sort((a, b) => b[1] - a[1]).map(x => shape(x[0])), q);
+}
+// One of the series a story was sold as in English (part: which; none: the first), from what AniList says of the whole
+export function asPart(info, part) {
+  const P = partsFor(info), m = partOf(P, part);
+  if (!P) return info;
+  const first = x => x[4].first ? amazonPicture(x[4].first) : info.thumb, kin = (x, how) => ({al: info.al, part: partKey(x), how, title: x[1], kind: "manga", thumb: first(x), color: info.color}), rest = (info.related || []).filter(r => r.al !== info.al), at = m ? P.more.indexOf(m) : -1;
+  if (!m) return Object.assign({}, info, {title: P.own, part: undefined, jp: info.jp && P.upTo, related: ownParts(P).map(x => kin(x, "Sequel")).concat(rest)});
+  return Object.assign({}, info, {title: m[1], part, jp: m[3] - m[2] + 1, names: m[4].solo ? [m[1]] : [m[1], ...(info.names || []).filter(n => n !== m[1])], native: m[4].solo ? "" : info.native, cover: first(m), thumb: first(m),
+    related: [{al: info.al, how: "Prequel", title: P.own, kind: "manga", thumb: info.thumb, color: info.color}, ...ownParts(P).filter(x => x !== m).map(x => kin(x, P.more.indexOf(x) > at ? "Sequel" : "Prequel")), ...rest]});
+}
+// series found, each part of a story on its own: the one asked for by name first
+function byName(list, q) {
+  const w = plain(q);
+  return list.flatMap(x => {
+    const P = partsFor(x);
+    if (!P) return [x];
+    const base = asPart(x, ""), b = plain(base.title), parts = ownParts(P).map(m => asPart(x, partKey(m))), hit = p => { const t = plain(p.title); return w.startsWith(t) || t.includes(w) && !b.includes(w); };
+    return [...parts.filter(hit), base, ...parts.filter(p => !hit(p))];
+  });
 }
 // lists to look through: what's popular now, the best loved, by genre
 export async function browse({sort, genre, kind, page, status} = {}) {
@@ -170,7 +189,7 @@ export async function browse({sort, genre, kind, page, status} = {}) {
 }
 const REL = {SIDE_STORY: "Side story", SPIN_OFF: "Spin-off", SEQUEL: "Sequel", PREQUEL: "Prequel", PARENT: "Main story", ALTERNATIVE: "Another version", SOURCE: "The original", ADAPTATION: "Adaptation", COMPILATION: "Collection", CONTAINS: "Includes", SUMMARY: "Summary"};
 // one series, with the people who made it and its side stories, spin-offs and novels
-export const seriesInfo = async al => (await seriesInfos([al]))[0] || null;
+export const seriesInfo = async (al, part) => { const s = (await seriesInfos([al]))[0]; return s ? asPart(s, part) : null; };
 export async function seriesInfos(ids) {
   const d = await ani("query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:MANGA){" + MEDIA + " description(asHtml:false) staff(sort:RELEVANCE,perPage:6){edges{role node{name{full}}}} relations{edges{relationType(version:2) node{id type format status title{romaji english} isAdult coverImage{large color}}}}}}}", {ids: ids.map(Number)});
   return d.Page.media.map(fullShape);
@@ -281,13 +300,14 @@ async function fromWikipedia(titles, names, kin, parents) {
 export async function findBooks(s, onStep) {
   const known = knownVolumes(s.title);
   if (known) return {editions: [madeEdition({id: "std", name: "Light novel", kind: "novel", pub: "VIZ Media"}, known)], author: s.author || "", spin: [], guides: [], asked: {}};
-  const novelSeries = s.kind === "novel";
-  const titles = [...new Set([s.title, ...(s.names || [])])].filter(t => t && plain(t).length > 1);
+  const novelSeries = s.kind === "novel", whole = partsFor(s), part = partOf(whole, s.part), split = whole && !(part && part[4].solo);
+  // (one part of a story: the whole of it is looked up, and this part's books taken from that)
+  const titles = [...new Set([split ? whole.own : s.title, ...(s.names || [])])].filter(t => t && plain(t).length > 1);
   // (a name with its subtitle left off also counts: "Demon Slayer" for "Demon Slayer: Kimetsu no Yaiba")
   // (not when that's the name of the series this one comes from: "Attack on Titan" for "Attack on Titan: No Regrets")
-  const kin = new Set((s.related || []).map(r => plain(r.title)));
+  const other = (s.related || []).filter(r => !whole || r.al !== s.al), kin = new Set(other.map(r => plain(r.title)));
   // (the series this one comes from, by name: "Hunter x Hunter" for "Hunter x Hunter: Kurapika's Memories". Its books aren't this one's)
-  const own = flat(s.title), parents = new Set((s.related || []).map(r => flat(r.title)).filter(k => k && k !== own && own.startsWith(k)));
+  const own = flat(titles[0]), parents = new Set(other.map(r => flat(r.title)).filter(k => k && k !== own && own.startsWith(k)));
   const short = titles.map(t => t.split(/\s*[:~]\s+|\s+[-–—]\s+/)[0]).filter((t, i) => t !== titles[i] && plain(t).length >= 6 && !kin.has(plain(t)) && !parents.has(flat(t)));
   const names0 = [...new Set([...titles, ...short, s.native].filter(Boolean).map(plain))].filter(n => !parents.has(flat(n))), P = partsOf(names0);
   // (Open Library leaves a "The" off the front of some names)
@@ -312,6 +332,7 @@ export async function findBooks(s, onStep) {
   ]);
   if (!ol.length && !wiki.length && !apple.length && [asked.ol, asked.wiki, asked.apple].every(x => typeof x === "string")) { const e = new Error("The book lists can't be reached right now."); e.offline = true; throw e; }
   const out = assemble({ol, wiki, apple}, names, novelSeries, s), fix = knownEditions(s.kind, s.title);
+  if (split) out.editions = pieceOf(out.editions, whole, s.part || "");
   out.editions = rightIsbns(out.editions, s);
   if (fix) out.editions = out.editions.filter(e => !fix.drop.includes(e.id) && !fix.add.some(x => x.id === e.id)).concat(fix.add.map(e => madeEdition(e, e.vols)));
   return Object.assign(out, {asked, drop: fix ? fix.drop : []});
@@ -335,7 +356,7 @@ export function assemble({ol, wiki, apple}, names, novelSeries, s) {
   const P = partsOf(names);
   const at = (key, n) => {
     // (a volume counted the Japanese way: which English series it's in)
-    if (P && key === "std" && n > P.upTo) { const m = P.more.find(x => n >= x[2] && n <= x[3]); if (m) { key = "part:" + m[0]; n -= m[2] - 1; } }
+    if (P && key === "std" && n > P.upTo) { const m = P.more.find(x => n >= x[2] && n <= x[3]); if (!m) return {n, src: ""}; key = "part:" + m[0]; n -= m[2] - 1; }
     if (!eds.has(key)) eds.set(key, new Map());
     const m = eds.get(key);
     if (!m.has(n)) m.set(n, {n, isbn: "", img: null, date: null, pages: null, pub: "", src: ""});
@@ -527,7 +548,7 @@ export async function searchMany(items) {
     const d = await ani(q, vars);
     return list.map((x, i) => {
       const want = plain(x.title), score = m => { const ns = [m.title.english, m.title.romaji, ...(m.synonyms || [])].filter(Boolean).map(plain); return (ns.includes(want) ? 4 : ns.some(n => n.startsWith(want)) ? 2 : 0) + Math.log10((m.popularity || 0) + 10) + ((m.format === "NOVEL") === !!x.novel ? 2.5 : 0) - (m.format === "ONE_SHOT" ? 1.5 : 0); };
-      return d["m" + i].media.sort((a, b) => score(b) - score(a)).map(m => ({al: m.id, title: nameOf(m.title), kind: FORMATS[m.format] || "manga", thumb: m.coverImage.large, color: m.coverImage.color}));
+      return byName(d["m" + i].media.sort((a, b) => score(b) - score(a)).map(m => ({al: m.id, title: nameOf(m.title), kind: FORMATS[m.format] || "manga", thumb: m.coverImage.large, color: m.coverImage.color})), x.title);
     });
   };
   const out = [];

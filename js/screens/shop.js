@@ -60,7 +60,7 @@ function Find() {
   const has = db.series.filter(s => s.al && booksOf(s.id).length), [by, setBy] = useState(has.length > 2 ? "like" : "TRENDING_DESC"), [genre, setGenre] = useState(""), [kind, setKind] = useState("manga"), [page, setPage] = useState(1), [res, setRes] = useState(null), [err, setErr] = useState(""), [pick, setPick] = useState(null), [q, setQ] = useState("");
   useEffect(() => {
     let on = true;
-    const key = [by, genre, kind, page, q].join("|"), join = r => on && setRes(o => page > 1 && o ? [...o, ...r.filter(x => !o.some(y => y.al === x.al))] : r);
+    const key = [by, genre, kind, page, q].join("|"), join = r => on && setRes(o => page > 1 && o ? [...o, ...r.filter(x => !o.some(y => y.al === x.al && y.part === x.part))] : r);
     setErr("");
     if (seen.has(key)) { join(seen.get(key)); return; }
     if (page === 1) setRes(null);
@@ -72,6 +72,6 @@ function Find() {
     ${q.trim().length > 1 ? null : html`<div class="finds"><div class="chips slide" role="group" aria-label="List">${[...(has.length > 2 ? [["like", "For you"]] : []), ["TRENDING_DESC", "Popular now"], ["POPULARITY_DESC", "All-time favorites"], ["SCORE_DESC", "Highest rated"], ["ended", "Finished series"]].map(([k, name]) => html`<button type="button" aria-pressed=${k === by} onClick=${() => to(setBy)(k)}>${name}</button>`)}</div>
       ${by === "like" ? html`<p class="soft">Picked from the series you own.</p>` : html`<div class="find-by"><select aria-label="Kind" value=${kind} onChange=${e => to(setKind)(e.target.value)}><option value="manga">Manga</option><option value="novel">Light novels</option></select><select aria-label="Genre" value=${genre} onChange=${e => to(setGenre)(e.target.value)}><option value="">Any genre</option>${GENRES.map(g => html`<option>${g}</option>`)}</select></div>`}</div>`}
     ${err ? html`<p class="soft" role="status">${err}</p>` : null}
-    ${res ? html`<div class="tiles">${res.map(r => html`<${Tile} key=${r.al} r=${r} note=${r.because ? "Like " + r.because : null} onPick=${setPick}/>`)}</div>${by !== "like" && res.length >= 20 || q ? html`<button type="button" class="btn more" onClick=${() => setPage(page + 1)}>Show more</button>` : null}` : err ? null : html`<p class="soft" role="status">Looking…</p>`}
+    ${res ? html`<div class="tiles">${res.map(r => html`<${Tile} key=${r.al + (r.part || "")} r=${r} note=${r.because ? "Like " + r.because : null} onPick=${setPick}/>`)}</div>${by !== "like" && res.length >= 20 || q ? html`<button type="button" class="btn more" onClick=${() => setPage(page + 1)}>Show more</button>` : null}` : err ? null : html`<p class="soft" role="status">Looking…</p>`}
     ${pick ? html`<${AddSheet} r=${pick} onClose=${() => setPick(null)}/>` : null}</div>`;
 }
